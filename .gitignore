@@ -1,0 +1,4 @@
+node_modules/
+gate/out/
+gate/workerd/out/
+*.log

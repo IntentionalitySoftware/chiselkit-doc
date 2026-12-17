@@ -1,0 +1,468 @@
+{
+  "about": "Expected outcomes for the P1 gate. Derived from the frozen CHIS-117 corpus (manifest below), the two desktop-Word-resolved files (corpus/word/, David, 17 Dec 2026, Word 16) and hand-authored cases. Never edited to fit a candidate result.",
+  "corpusManifestSha256": "95c89bb08d89f4bbf9753c1d43ea753c2a74352af2aaf6d634fd43ef95c5d8d5",
+  "wordFiles": {
+    "word-accepted.docx": "892c57823c65e6dc6e18b8b941a62c59336bc081d03c29f8081ba9d905449d59",
+    "word-rejected.docx": "7f8cccef966df2bd3eee83fe8291f7d83b1b1dd3a1d3f87aaadb8a84d45d2b27",
+    "phase0-tracked.docx": "9786db8eca47beb8528b7bcfff0ab06e8311f5d2f718fba35a15013c287836e5"
+  },
+  "release": "chiselkit-doc/p1",
+  "actors": {
+    "importer": {
+      "id": "system:import",
+      "kind": "system",
+      "name": "Importer"
+    },
+    "agent": {
+      "id": "agent:northbank",
+      "kind": "agent",
+      "name": "Northbank Review"
+    },
+    "agent2": {
+      "id": "agent:drafter",
+      "kind": "agent",
+      "name": "Drafting Agent"
+    },
+    "person": {
+      "id": "person:dana",
+      "kind": "person",
+      "name": "Dana Ortiz"
+    },
+    "reviewer": {
+      "id": "person:lee",
+      "kind": "person",
+      "name": "Lee Park"
+    }
+  },
+  "payment": {
+    "cases": [
+      "T1",
+      "C1",
+      "C2",
+      "C3",
+      "C4"
+    ],
+    "author": "Northbank Review",
+    "proposedAt": "2026-12-15T12:00:00Z",
+    "reason": "Match the agreed billing window",
+    "old": "30",
+    "new": "45",
+    "overlapNew": "60",
+    "typo": [
+      "invoce",
+      "invoice"
+    ],
+    "heading": "Payment",
+    "paragraph": "An invoce is issued on delivery. Payment is due in 30 days.",
+    "corrected": "An invoice is issued on delivery. Payment is due in 30 days.",
+    "accepted": "An invoice is issued on delivery. Payment is due in 45 days.",
+    "trackedInventory": [
+      [
+        "delete",
+        "3"
+      ],
+      [
+        "delete",
+        "0"
+      ],
+      [
+        "insert",
+        "45"
+      ]
+    ],
+    "digitMarks": [
+      {
+        "type": "strong"
+      }
+    ],
+    "digitRunProps": [
+      "<w:b/>",
+      "<w:color w:val=\"0A665F\"/>"
+    ],
+    "c4ZeroSize": "<w:sz w:val=\"26\"/>"
+  },
+  "t1": {
+    "outline": [
+      {
+        "text": "Scope",
+        "level": 1,
+        "label": "1."
+      },
+      {
+        "text": "Payment",
+        "level": 1,
+        "label": "2."
+      },
+      {
+        "text": "Notices",
+        "level": 1,
+        "label": "3."
+      }
+    ],
+    "paymentFindCount": 2,
+    "tableCells": [
+      "Client: Linden Studio",
+      "Reference: NB-204"
+    ],
+    "imageCount": 1
+  },
+  "imported": {
+    "cases": [
+      "C1",
+      "C2",
+      "C3",
+      "C4"
+    ],
+    "oldText": "weekly",
+    "newText": "monthly",
+    "author": "Casey Bell",
+    "date": "2026-10-15T10:00:00Z",
+    "revisions": [
+      "71",
+      "72"
+    ],
+    "paragraph": {
+      "C1": "Northbank provides weekly reporting and a review call.",
+      "C2": "Reporting is weekly. An invoce is issued on delivery. Payment is due in 30 days.",
+      "C3": "Northbank provides weekly reporting and a review call.",
+      "C4": "Northbank provides weekly reporting and a review call."
+    }
+  },
+  "docxEdits": {
+    "T1": {
+      "old": "30",
+      "new": "45"
+    },
+    "C1": {
+      "old": "30",
+      "new": "45"
+    },
+    "C2": {
+      "old": "30",
+      "new": "45"
+    },
+    "C3": {
+      "old": "30",
+      "new": "45"
+    },
+    "C4": {
+      "old": "30",
+      "new": "45"
+    },
+    "T2": {
+      "old": "Paragraph",
+      "new": "Section",
+      "before": "Heading Paragraph",
+      "after": "Heading Section",
+      "type": "heading",
+      "level": 1
+    },
+    "T3": {
+      "old": "section with header",
+      "new": "section with running header",
+      "before": "section with header",
+      "after": "section with running header",
+      "type": "paragraph"
+    },
+    "T4": {
+      "old": "Paragraph",
+      "new": "Clause",
+      "before": "Paragraph having List Number style.",
+      "after": "Clause having List Number style.",
+      "type": "paragraph",
+      "list": "1."
+    }
+  },
+  "t2Inventory": [
+    [
+      "delete",
+      "Para"
+    ],
+    [
+      "delete",
+      "graph"
+    ],
+    [
+      "insert",
+      "Section"
+    ]
+  ],
+  "t3Unsupported": [
+    "header",
+    "footer"
+  ],
+  "markdown": {
+    "M1": {
+      "blocks": [
+        [
+          "heading",
+          1,
+          "Payment memo"
+        ],
+        [
+          "paragraph",
+          null,
+          "Please allow 30 days after delivery."
+        ]
+      ],
+      "marked": [
+        [
+          "30 days",
+          "strong"
+        ]
+      ]
+    },
+    "M2": {
+      "blocks": [
+        [
+          "heading",
+          1,
+          "Launch checklist"
+        ],
+        [
+          "bullet_list",
+          null,
+          null
+        ],
+        [
+          "list_item",
+          null,
+          null
+        ],
+        [
+          "paragraph",
+          null,
+          "Approve copy"
+        ],
+        [
+          "list_item",
+          null,
+          null
+        ],
+        [
+          "paragraph",
+          null,
+          "Review the brief"
+        ]
+      ],
+      "marked": [
+        [
+          "brief",
+          "link",
+          "https://example.org/brief"
+        ]
+      ]
+    },
+    "M3": {
+      "blocks": [
+        [
+          "heading",
+          1,
+          "Release note"
+        ],
+        [
+          "paragraph",
+          null,
+          "Use review for a pending term."
+        ]
+      ],
+      "marked": [
+        [
+          "review",
+          "code"
+        ],
+        [
+          "pending",
+          "em"
+        ]
+      ]
+    },
+    "M4": {
+      "blocks": [
+        [
+          "heading",
+          1,
+          "Operations"
+        ],
+        [
+          "code_block",
+          "text",
+          "owner: Finance\npriority: normal"
+        ]
+      ],
+      "marked": []
+    }
+  },
+  "commonmarkSamples": [
+    "# Title\n\nPlain *em* **strong** `code` [link](https://example.org \"T\").\n",
+    "3. three\n4. four\n\n- a\n- b\n  - nested\n",
+    "Line one  \nline two\n",
+    "```js\nconst a = 1;\n```\n\n> quoted\n> text\n\n---\n",
+    "![alt text](https://example.org/a.png \"Pic\") after\n",
+    "<div>keep me</div>\n\nafter html\n",
+    "## Nested *em with **strong** inside* end\n"
+  ],
+  "graphemes": {
+    "text": "Fee \ud83d\udc4d\ud83c\udffd ok e\u0301 done",
+    "bad": [
+      [
+        5,
+        6
+      ],
+      [
+        4,
+        6
+      ],
+      [
+        6,
+        8
+      ],
+      [
+        13,
+        14
+      ],
+      [
+        12,
+        13
+      ]
+    ],
+    "good": [
+      [
+        4,
+        8
+      ],
+      [
+        12,
+        14
+      ],
+      [
+        0,
+        3
+      ]
+    ]
+  },
+  "deps": {
+    "dependencies": {
+      "@noble/hashes": "2.5.0",
+      "docxkeun": "0.4.5",
+      "fflate": "0.8.4",
+      "markdown-it": "15.1.0",
+      "prosemirror-markdown": "1.14.3",
+      "prosemirror-model": "1.25.13",
+      "prosemirror-transform": "1.13.0"
+    },
+    "phase0Integrity": {
+      "docxkeun": "sha512-QdEyvhp/9LJOCpmvcSNUpvK/sNSOgn6yQpZIh0nNhJnEpt2RLZcBJEUvjangc8gSCFT0wJ9O4bfWU1DGc5pFUQ==",
+      "prosemirror-model": "sha512-MlDMWGjYXaYOeCiO17jcybntCOzPnN+97U0809ke2QsgPtxW3n5/sD6ZKyJONUgMw1iP93ohZTjeKjnRJ7L6kQ==",
+      "prosemirror-transform": "sha512-vWI7Z5+bhUhc7Ntx4zLAUKKUMTMBEFtDXLU33fiWqOcyq3TMZhB0TRtQwWVVJPf45rGAB6DRxc26EJa+PaGdAA==",
+      "orderedmap": "sha512-TvAWxi0nDe1j/rtMcWcIj94+Ffe6n7zhow33h40SKxmsmozs6dz/e+EajymfoFcHd7sxNn8yHM8839uixMOV6g=="
+    },
+    "allowedLicenses": [
+      "MIT",
+      "Apache-2.0"
+    ],
+    "licenseExceptions": {
+      "entities": {
+        "license": "BSD-2-Clause",
+        "register": "D-02"
+      },
+      "argparse": {
+        "license": "PSF-2.0",
+        "register": "D-02"
+      }
+    },
+    "allowedImports": [
+      "prosemirror-model",
+      "prosemirror-transform",
+      "prosemirror-markdown",
+      "markdown-it",
+      "docxkeun",
+      "docxkeun/editor",
+      "fflate",
+      "@noble/hashes/sha2.js"
+    ]
+  },
+  "purity": {
+    "banned": [
+      "new Date(",
+      "Date.now",
+      "Date(",
+      "Math.random",
+      "crypto",
+      "getRandomValues",
+      "toLocale",
+      "Intl.",
+      "localeCompare",
+      "performance.",
+      "process.",
+      "window",
+      "globalThis.document",
+      "localStorage",
+      "sessionStorage",
+      "indexedDB",
+      "fetch(",
+      "XMLHttpRequest",
+      "WebSocket",
+      "setTimeout",
+      "setInterval",
+      "queueMicrotask",
+      "require(",
+      "import(",
+      "node:",
+      "Bun.",
+      "Deno."
+    ]
+  },
+  "limits": {
+    "maxEdits": 500,
+    "maxTextChars": 100000,
+    "maxBlocks": 50000,
+    "maxDocxBytes": 50000000,
+    "maxMarkdownBytes": 5000000,
+    "minDescribeBudget": 256,
+    "maxDescribeBudget": 100000,
+    "defaultDescribeBudget": 4000,
+    "maxFindResults": 100,
+    "maxReadBlocks": 200,
+    "minDiffLimit": 1024,
+    "maxDiffLimit": 1048576,
+    "defaultDiffLimit": 65536,
+    "maxPreviousEdits": 500,
+    "maxChangesSinceTx": 1000,
+    "maxChangesBytes": 1048576,
+    "handleMaxAge": 256,
+    "maxReasonChars": 2000
+  },
+  "seeds": {
+    "ids": 1729,
+    "changes": 42,
+    "session": 7
+  },
+  "errorCodes": [
+    "InvalidRequest",
+    "InvalidEdit",
+    "BatchLimitExceeded",
+    "TextTooLong",
+    "UnknownBlock",
+    "NoMatch",
+    "AmbiguousMatch",
+    "PartialGrapheme",
+    "UnsupportedRange",
+    "HandleExpired",
+    "Conflict",
+    "TxOutOfRange",
+    "ProposalNotFound",
+    "ProposalClosed",
+    "ProposalStale",
+    "ProposalOverlap",
+    "StaleProposals",
+    "ExportUnsupported",
+    "ExportMismatch",
+    "Lossy",
+    "ChangesUnavailable",
+    "ImportFailed",
+    "ImportTooLarge",
+    "ReplayMismatch",
+    "EngineError"
+  ]
+}

@@ -1,0 +1,139 @@
+{
+  "cases": {
+    "C1": {
+      "context": "prior pair in another paragraph",
+      "correct": [
+        "invoce",
+        "invoice"
+      ],
+      "existing": 2,
+      "new": "45",
+      "old": "30",
+      "sha256": "0b5b59abbf5299c71c28b12bbeaf7fc497c53215cf2017142ff3224f0ac154f8",
+      "source": "constructed from hdr-header-footer"
+    },
+    "C2": {
+      "context": "prior pair earlier in same paragraph",
+      "correct": [
+        "invoce",
+        "invoice"
+      ],
+      "existing": 2,
+      "new": "45",
+      "old": "30",
+      "sha256": "38bbcce10a625634eb14a7c6da2eed2e8717296e07e429378985891c0af06966",
+      "source": "constructed from hdr-header-footer"
+    },
+    "C3": {
+      "context": "target in table cell",
+      "correct": [
+        "invoce",
+        "invoice"
+      ],
+      "existing": 2,
+      "new": "45",
+      "old": "30",
+      "sha256": "37fa80ae9864c23b934d417edb30447242932f47d6ec06ae03612e43fe183ac2",
+      "source": "constructed from hdr-header-footer"
+    },
+    "C4": {
+      "context": "mixed source size; insertion inherits first digit",
+      "correct": [
+        "invoce",
+        "invoice"
+      ],
+      "existing": 2,
+      "new": "45",
+      "old": "30",
+      "sha256": "7b8bdfc3e201c069db05cd5b265fe6384f4788325a641f6fd5bf9b3808498153",
+      "source": "constructed from hdr-header-footer"
+    },
+    "M1": {
+      "expect": "retain heading and strong phrase",
+      "sha256": "a9c0a51ec7d96cf5e33bd847e29a9b094083d3c9f2660559fc5e6825ab65e7f6",
+      "source": "original; frozen only"
+    },
+    "M2": {
+      "expect": "retain heading and list and link",
+      "sha256": "34f2f90d242a5a16adb86442a86ae0f2aff359e72374dbacd31899ecb9230fed",
+      "source": "original; frozen only"
+    },
+    "M3": {
+      "expect": "retain heading and code span and emphasis",
+      "sha256": "8ba266dc784a513aaeadb5bfce12ef3b13a093f194d7a5a0a8ba592544401a8b",
+      "source": "original; frozen only"
+    },
+    "M4": {
+      "expect": "retain heading and fenced block",
+      "sha256": "6dc9564f24564b6fec338d1891ebc5659c3f649d7fb49e68e7eb313a1e2c48a2",
+      "source": "original; frozen only"
+    },
+    "T1": {
+      "context": "clean review demo",
+      "correct": [
+        "invoce",
+        "invoice"
+      ],
+      "existing": 0,
+      "new": "45",
+      "old": "30",
+      "sha256": "063a8379736220e21ed97d75abf8f7ea7729183e9d7037e5ac631ed4a5c230a9",
+      "source": "constructed from hdr-header-footer"
+    },
+    "T2": {
+      "context": "split across bookmark in heading",
+      "existing": 0,
+      "new": "Section",
+      "old": "Paragraph",
+      "sha256": "0e1381929a0833057ef0095e42f0d34f9a456821b8e9053489b596b1b417b3c9",
+      "source": "par-known-paragraphs"
+    },
+    "T3": {
+      "context": "two sections with headers and footers",
+      "existing": 0,
+      "new": "section with running header",
+      "old": "section with header",
+      "sha256": "5a4cb270680d1365688073e4816be98c2ab1a7ba2921d86cb3efadca97a72d27",
+      "source": "hdr-header-footer"
+    },
+    "T4": {
+      "context": "Word list style",
+      "existing": 0,
+      "new": "Clause",
+      "old": "Paragraph",
+      "sha256": "66b45ace7afa65acab6036bdc63d9416554576df633c13a6774bf41d4a60a47e",
+      "source": "num-having-numbering-part"
+    }
+  },
+  "commit": "e45454602b53e8e572b179ccf1c91093ec9f4ed7",
+  "environment": "darwin arm64; Node 24.24.0; Python 3.13.11; TZ=UTC LANG=en_US.UTF-8; Open XML SDK 3.5.1 Microsoft365; @matbee/libreoffice-converter 2.7.2; pypdf 7.4.0",
+  "fonts": {
+    "Carlito-Bold.ttf": "bb5d20f79b82599ec72983597437373a80f2d2085fa91fc144fd74e876a594db",
+    "Carlito-BoldItalic.ttf": "b32928186c119599e03ca6a1ffc680fdcb7fac95772f4b95d989cf6cd3861517",
+    "Carlito-Italic.ttf": "0b019225e58d702bfedcbd35c21696769f8ee115cb6343f84c2f240312450d1c",
+    "Carlito-Regular.ttf": "f6418f708baede9789daef5d458c0f53d2a888af9820e8062934e504fedc6595"
+  },
+  "gates": [
+    "No-op binary equality; save/reopen/save tracked; branch by reviewer from identical tracked bytes.",
+    "Only word/document.xml payload may change. Compare all ZIP entries, relationship targets, surrounding XML and root framing, exact accepted/rejected text plus run properties, prior revisions, author/date, unique IDs. Flag any XML outside edited paragraph that changes bytes, including harmless serialization.",
+    "Deletion may span multiple runs/revisions; new text inherits first format. Original mixed styles must return on rejection. Numbering, table, logo and footer preserved. No new SDK errors vs input.",
+    "LibreOffice isolated headless: open T1, render and resave variants, compare text and tracked author/contents; reserialization expected. Human Word still required.",
+    "T1 accepted PDF: three cold processes >=1 s apart, raw SHA and page text/order, embedded fonts, receipt of 45 not 30, typography/header/footer/logo. No metadata normalization for pass. Report differences. Markdown locked only."
+  ],
+  "locks": {
+    "../lo/package-lock.json": "54cf57d4844ac5de5876cba728de28cd47a506601c78f7dec8323dbf23464aa4",
+    "package-lock.json": "aa65b1ea00a9cfb1f1e365582853225d289d12b328d53adf90128a246a8cabab"
+  },
+  "review": {
+    "author": "Northbank Review",
+    "clock": "2026-12-15T12:00:00Z; freeze Date in Node test only",
+    "overlap": "30 to 60 must not apply 45",
+    "reason": "Match the agreed billing window",
+    "retry": "same request must not double insert"
+  },
+  "sources": {
+    "hdr-header-footer": "5a4cb270680d1365688073e4816be98c2ab1a7ba2921d86cb3efadca97a72d27",
+    "num-having-numbering-part": "66b45ace7afa65acab6036bdc63d9416554576df633c13a6774bf41d4a60a47e",
+    "par-known-paragraphs": "0e1381929a0833057ef0095e42f0d34f9a456821b8e9053489b596b1b417b3c9"
+  }
+}
