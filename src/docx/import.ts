@@ -19,6 +19,8 @@ export type DocxSource = {
   /** Revision elements in the body that no imported proposal holds, by element name, and the blocks holding them. */
   preserved: Record<string, number>;
   preservedBlocks: string[];
+  /** Source paragraphs (`src`) whose own mark carries a tracked insertion or deletion (p2 §8). */
+  trackedMarks: number[];
   notes: { footnotes: number; endnotes: number };
   comments: { count: number; anchors: number };
 };
@@ -63,6 +65,7 @@ export function convertDocx(doc: DocxDocument, alloc: () => string) {
   const proposals: ImportedProposal[] = [];
   const containers: string[] = [];
   const owner = new Map<El, string>();
+  const trackedMarks: number[] = [];
   let src = 0, tables = 0;
 
   const paragraph = (el: El, container: string): Node => {
@@ -71,6 +74,7 @@ export function convertDocx(doc: DocxDocument, alloc: () => string) {
     const h = headingOf(pi, r);
     const id = alloc();
     owner.set(el, id);
+    if (r.mark) trackedMarks.push(src);
     const common = { id, src: src++, like: null, style: pi.styleId, list: pi.list, locked: r.locked };
     containers.push(container);
     const content = inlineNodesOf(r);
@@ -79,7 +83,7 @@ export function convertDocx(doc: DocxDocument, alloc: () => string) {
       : schema.nodes.paragraph.create(common, content);
     if (!r.locked) {
       const text = blockText(node);
-      for (const g of groupRevisions(r)) proposals.push({ block: id, from: g.from, to: g.to, oldText: text.slice(g.from, g.to), newText: g.newText, author: g.author, date: g.date, revisions: g.ids });
+      for (const g of groupRevisions(r)) if (g.from < g.to || g.newText) proposals.push({ block: id, from: g.from, to: g.to, oldText: text.slice(g.from, g.to), newText: g.newText, author: g.author, date: g.date, revisions: g.ids });
     }
     return node;
   };
@@ -132,7 +136,7 @@ export function convertDocx(doc: DocxDocument, alloc: () => string) {
   const commentsRoot = doc.parts.comments ? (doc.xmlSync(doc.parts.comments)?.root as unknown as El | undefined) : undefined;
   const source: DocxSource = {
     paragraphs: src, rels: new Set(rels.keys()), relMap: rels, parts, containers,
-    preserved, preservedBlocks: [...preservedBlocks],
+    preserved, preservedBlocks: [...preservedBlocks], trackedMarks,
     notes: { footnotes: descendants(body, "w:footnoteReference").length, endnotes: descendants(body, "w:endnoteReference").length },
     comments: { count: kids(commentsRoot).filter((c) => c.name === "w:comment").length, anchors: descendants(body, "w:commentReference").length },
   };

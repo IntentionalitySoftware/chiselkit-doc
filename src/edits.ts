@@ -99,9 +99,17 @@ export class Draft {
   created: string[] = [];
   results: Range[] = [];
   readonly ids: IdSource;
-  constructor(doc: Node, ids: IdSource) {
+  /** Textblocks whose source paragraph mark carries a tracked change (p2 §8): not split, joined or removed. */
+  private readonly tracked: (n: Node) => boolean;
+  constructor(doc: Node, ids: IdSource, tracked: (n: Node) => boolean = () => false) {
     this.tr = new Transform(doc);
     this.ids = ids;
+    this.tracked = tracked;
+  }
+  private markGuard(n: Node, id: string, what: string) {
+    let hit = n.isTextblock && this.tracked(n);
+    if (!hit) n.descendants((c) => { if (c.isTextblock && this.tracked(c)) hit = true; return !hit; });
+    if (hit) refuse("UnsupportedRange", "a paragraph whose mark is a tracked change cannot be " + what, { block: id, reason: "paragraphMarkRevision" });
   }
   get doc() { return this.tr.doc; }
 
@@ -237,6 +245,7 @@ export class Draft {
     const info = blockInfo(this.doc, id);
     if (containsOpaque(info.node)) refuse("UnsupportedRange", "preserved content cannot be removed", { block: info.id });
     if (info.node.attrs.locked) refuse("UnsupportedRange", "block " + info.id + " is preserved", { block: info.id });
+    this.markGuard(info.node, info.id, "removed");
     const parentNode = info.parent === null ? this.doc : table(this.doc).info.get(info.parent)!.node;
     if (!parentNode.canReplace(info.index, info.index + 1, Fragment.empty)) refuse("InvalidEdit", "its parent needs this block", { reason: "lastChild", block: info.id });
     const where = this.position(info);
@@ -250,6 +259,7 @@ export class Draft {
   splitBlock(e: Edit) {
     const b = textblockInfo(this.doc, e.block);
     if (b.node.attrs.locked) refuse("UnsupportedRange", "block " + b.id + " is preserved", { block: b.id });
+    this.markGuard(b.node, b.id, "split");
     const text = blockText(b.node);
     if (!Number.isInteger(e.offset) || e.offset < 0 || e.offset > text.length) refuse("InvalidEdit", "offset outside the block", { reason: "schema", block: b.id });
     checkBoundaries(text, e.offset, e.offset, b.id);
@@ -282,6 +292,8 @@ export class Draft {
     const next = nextId ? t.info.get(nextId)! : null;
     if (!next || !next.node.isTextblock) return refuse("InvalidEdit", "no following textblock to join", { reason: "schema", block: b.id });
     if (b.node.attrs.locked || next.node.attrs.locked) refuse("UnsupportedRange", "preserved blocks cannot be joined", { block: b.id });
+    this.markGuard(b.node, b.id, "joined");
+    this.markGuard(next.node, next.id, "joined");
     const leftLen = b.node.content.size;
     const pos = b.pos + b.node.nodeSize;
     if (!canJoin(this.doc, pos)) refuse("InvalidEdit", "these blocks cannot be joined", { reason: "schema", block: b.id });

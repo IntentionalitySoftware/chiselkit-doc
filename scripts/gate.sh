@@ -16,10 +16,17 @@ node_modules/.bin/bun gate/run.ts --skip=D03 --json=gate/out/bun.json || status=
 echo
 echo "== P2 gate in Node (needs scripts/fetch-validator.sh once)"
 mkdir -p gate2/out
-node gate2/run.ts --json=gate2/out/node.json || status=1
+node gate2/run.ts --skip=R3 --json=gate2/out/node.json || status=1   # R3 superseded by p2 §8 (gate2/AMENDMENTS.md 2b-1)
 echo
 echo "== P2 gate in Bun (V, the validator, runs in Node)"
-node_modules/.bin/bun gate2/run.ts --skip=V --json=gate2/out/bun.json || status=1
+node_modules/.bin/bun gate2/run.ts --skip=V,R3 --json=gate2/out/bun.json || status=1
+echo
+echo "== P2b gate in Node"
+mkdir -p gate2b/out
+node gate2b/run.ts --json=gate2b/out/node.json || status=1
+echo
+echo "== P2b gate in Bun (V2, the validator, runs in Node)"
+node_modules/.bin/bun gate2b/run.ts --skip=V2 --json=gate2b/out/bun.json || status=1
 echo
 echo "== workerd smoke (check and report only; never fails the gate)"
 if [ -f scripts/workerd-smoke.ts ]; then node scripts/workerd-smoke.ts || echo "workerd smoke: FAILED (report only)"; else echo "workerd smoke: not built"; fi

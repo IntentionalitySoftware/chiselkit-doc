@@ -3,6 +3,7 @@ import { readFileSync, writeFileSync, mkdirSync, existsSync, rmSync } from "node
 import { spawnSync } from "node:child_process";
 import { check, ctx, eq, fail, ok, refused, type Case } from "../../gate/lib.ts";
 import { expected, outputs } from "./exchange.ts";
+import { validatorPath } from "../lib2.ts";
 
 const dir = new URL("../", import.meta.url);
 const input = (id: string) => new Uint8Array(readFileSync(new URL("corpus/" + expected[id].file, dir)));
@@ -54,7 +55,7 @@ export const cases: Case[] = [
 ];
 
 // ---- V: validator ------------------------------------------------------------------------------
-const validator = new URL("tools/ooxml-validate-osx-arm64/ooxml-validate", dir);
+const validator = validatorPath();
 type Err = Record<string, number>;
 export const validatorCase: Case = {
   id: "V", section: "validation", title: "no new Open XML SDK errors on any output (by error ID and part) versus its source",

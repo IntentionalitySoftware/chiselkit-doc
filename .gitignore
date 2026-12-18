@@ -4,3 +4,4 @@ gate/workerd/out/
 *.log
 gate2/out/
 gate2/tools/
+gate2b/out/
