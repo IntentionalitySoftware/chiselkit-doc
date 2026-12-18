@@ -102,3 +102,22 @@ recorded when they are decided, never to make a failing gate case pass.
   P1 logs replay to the same digests.
 * **Ruling:** unchanged in P2; a release bump belongs with a host that stores logs.
 * **Owner:** CHIS-180.
+
+## D-08 · gate2 R3 is skipped after contract amendment §8 (P2b)
+
+* **Area:** gate2 case R3 (editing K4's deleted-mark paragraph is `UnsupportedRange`).
+* **Ruling:** David approved Phase 2b, which reverses R3 by contract. The case file and the
+  `p2-lock-1` lock are unchanged; `scripts/gate.sh` runs gate2 with `--skip=R3`
+  (gate2/AMENDMENTS.md 2b-1), and R3 now fails as intended ("expected UnsupportedRange but
+  it succeeded"). Replacements: gate2b T-K4, J6, J7.
+* **Owner:** CHIS-180.
+
+## D-09 · text-free revisions are no longer imported as proposals (P2b)
+
+* **Area:** DOCX import.
+* **P2 behaviour:** a `w:ins`/`w:del` holding no text (U14: an inserted comment reference)
+  became a proposal from "" to "", which an agent could reject. Rejecting it would remove
+  the comment reference and leave the comment unanchored.
+* **Ruling:** such revisions are preserved verbatim and counted under
+  `revisions.preserved`. Found while unlocking tracked-mark paragraphs (U14 paragraph 0).
+* **Owner:** CHIS-180.

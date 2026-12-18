@@ -1,8 +1,9 @@
-# Capability and loss matrix (P2)
+# Capability and loss matrix (P2, P2b)
 
 What ChiselKit Doc edits, preserves and refuses when it opens a Word file or Markdown, and
 what each refusal looks like. Contract: `docs/contracts/p2.md` (DOCX exchange) on top of
-`docs/contracts/p1.md`. Evidence: `gate2/` (25-file corpus, 117 cases) and the P1 gate.
+`docs/contracts/p1.md`. Evidence: `gate2/` (25-file corpus, 117 cases), `gate2b/` (tracked paragraph marks, 41
+cases; contract §8) and the P1 gate.
 
 **Rule of thumb.** Doc edits the text of ordinary paragraphs, headings and simple table
 cells, and proposes tracked replacements there. Everything else in the file is carried
@@ -39,8 +40,8 @@ proposals, preserved revisions by element, note and comment counts.
 | Revision in the file | Read as | What Doc can do | Export |
 |---|---|---|---|
 | Text insertions / deletions (`w:ins` / `w:del` around runs of text) in an ordinary paragraph | imported proposal (author, date, Word IDs) | accept, reject or leave open | tracked: open ones byte-identical, decided ones resolved by their own Word IDs only; clean: accepted content |
-| Inserted / deleted paragraph marks | paragraph `locked:paragraphMarkRevision` | nothing in that paragraph (`UnsupportedRange`) | tracked: kept verbatim; clean: `ExportUnsupported` `preservedRevisions` |
-| Moves (`w:moveFrom` / `w:moveTo`) | `locked:moveRevision` | none | as above |
+| Inserted / deleted paragraph marks (`w:ins`/`w:del` in `w:pPr/w:rPr`) | editable paragraph; the mark under `revisions.preserved` | edit and propose its text; its text revisions are imported proposals. The mark itself is not decided in Doc; joining, splitting or removing the paragraph is `UnsupportedRange` (`paragraphMarkRevision`) | tracked: mark kept byte for byte and still decidable in Word on its own; clean: `ExportUnsupported` `preservedRevisions` |
+| Moves (`w:moveFrom` / `w:moveTo`, also on a paragraph mark) | `locked:moveRevision` | none | tracked: kept verbatim; clean: `ExportUnsupported` `preservedRevisions` |
 | Formatting changes (`w:rPrChange`, `w:pPrChange`) | `locked:formatRevision` | none | as above |
 | Revisions around fields, notes or objects | `locked:revisionObject` | none | as above |
 | Nested revisions | `locked:nestedRevision` | none | as above |
@@ -66,6 +67,7 @@ imported proposal (`revisionIds`) or under `preserved` by element name.
 | Action | Code | `details` |
 |---|---|---|
 | Edit or propose in a locked paragraph | `UnsupportedRange` | `block`, `reason` (lock reason) |
+| Join, split or remove a paragraph whose mark is a tracked change (either side of a join) | `UnsupportedRange` | `block`, `reason: "paragraphMarkRevision"` |
 | Edit or propose over a preserved inline leaf (field, note, image, …) | `UnsupportedRange` | `block`, `from`, `to` |
 | Remove, split or join preserved blocks | `UnsupportedRange` | `block` |
 | Remove or join away a paragraph holding a comment anchor, then export | `ExportUnsupported` | `reason: "annotation"`, `blocks` |
@@ -87,9 +89,13 @@ imported proposal (`revisionIds`) or under `preserved` by element name.
   validates).
 * Edited paragraphs are rewritten at word granularity: new runs have no `w:rsid*`
   attributes and unchanged runs can be split. Text and run properties are unchanged.
-* Imported proposals in paragraphs with a paragraph-mark revision are not offered
-  (the whole paragraph is locked). In revision-heavy files this locks many paragraphs:
-  U02 locks 94 of 171, U06 39 of 78 (see the table below).
+* Since P2b, a tracked paragraph mark no longer locks its paragraph. What stays locked
+  has a move, a format change, a revision around an object, a nested revision or a field
+  spanning paragraphs: U02 now locks 3 of 171 paragraphs (was 94), U06 2 of 78 (was 39),
+  K4 none (was 1). P2b gate `M-*` checks every lock against an independent count of
+  those features.
+* A tracked insertion or deletion that changes no text (for example an inserted comment
+  reference) is kept verbatim under `revisions.preserved`, not offered as a proposal.
 
 ## Markdown
 
@@ -111,28 +117,28 @@ references; "Clean export" is what `exportDocx({ mode: "clean" })` returns untou
 | K1 services-agreement | 15 (15 / 0) | – | note 1 | comments 1, footer 1, footnotes 1, header 1 | 2 (3 IDs) | – | 1 fn, 0 en · 1 comments | ok |
 | K2 nda-table-revision | 17 (17 / 0) | – | field 1 | footer 1, header 1 | 1 (2 IDs) | – | 0 fn, 0 en · 0 comments | ok |
 | K3 quarterly-report | 24 (24 / 0) | – | field 1, image 1, note 1 | endnotes 1, footer 1, header 2 | 0 (0 IDs) | – | 0 fn, 1 en · 0 comments | ok |
-| K4 consulting-comment-range | 9 (8 / 1: paragraphMarkRevision 1) | – | – | comments 1 | 1 (2 IDs) | del 1 | 0 fn, 0 en · 1 comments | preservedRevisions |
+| K4 consulting-comment-range | 9 (9 / 0) | – | – | comments 1 | 1 (2 IDs) | del 1 | 0 fn, 0 en · 1 comments | preservedRevisions |
 | K5 memo-links-bookmarks | 11 (11 / 0) | – | break 1, field 1 | – | 0 (0 IDs) | – | 0 fn, 0 en · 0 comments | ok |
 | K6 amendment-moves-format | 9 (6 / 3: formatRevision 1, moveRevision 2) | – | – | – | 0 (0 IDs) | moveFrom 1, moveTo 1, rPrChange 1 | 0 fn, 0 en · 0 comments | preservedRevisions |
 | U01 complicated-report | 113 (113 / 0) | contentControl 5, table 1 | contentControl 2, field 1, math 1, note 2, object 1 | comments 1, endnotes 1, footer 3, footnotes 1, header 3 | 1 (1 IDs) | del 7 | 1 fn, 1 en · 1 comments | preservedRevisions |
-| U02 lab-procedure-revisions | 171 (77 / 94: moveRevision 1, paragraphMarkRevision 93) | table 4 | – | endnotes 1, footer 1, footnotes 1, header 3 | 2 (2 IDs) | ins 137, del 110, moveTo 15, moveFrom 15, tblGridChange 1, tblPrExChange 1, trPrChange 1, tcPrChange 3, pPrChange 1 | 0 fn, 0 en · 0 comments | preservedRevisions |
-| U03 schedule-toc | 30 (28 / 2: openField 1, paragraphMarkRevision 1) | – | break 1, field 5 | endnotes 1, footer 4, footnotes 1, header 4 | 0 (0 IDs) | del 1 | 0 fn, 0 en · 0 comments | preservedRevisions |
-| U04 spanish-multi-author | 2 (1 / 1: paragraphMarkRevision 1) | – | – | endnotes 1, footnotes 1 | 8 (12 IDs) | del 2 | 0 fn, 0 en · 0 comments | preservedRevisions |
-| U05 french-multi-author | 4 (2 / 2: paragraphMarkRevision 2) | – | – | endnotes 1, footnotes 1 | 5 (6 IDs) | ins 16 | 0 fn, 0 en · 0 comments | preservedRevisions |
-| U06 arabic-rtl-revisions | 78 (39 / 39: paragraphMarkRevision 39) | table 3 | – | endnotes 1, footer 2, footnotes 1, header 2 | 10 (31 IDs) | del 270, ins 411 | 0 fn, 0 en · 0 comments | preservedRevisions |
+| U02 lab-procedure-revisions | 171 (168 / 3: formatRevision 1, moveRevision 2) | table 4 | – | endnotes 1, footer 1, footnotes 1, header 3 | 7 (8 IDs) | ins 132, del 109, moveTo 15, moveFrom 15, tblGridChange 1, tblPrExChange 1, trPrChange 1, tcPrChange 3, pPrChange 1 | 0 fn, 0 en · 0 comments | preservedRevisions |
+| U03 schedule-toc | 30 (29 / 1: openField 1) | – | break 1, field 5 | endnotes 1, footer 4, footnotes 1, header 4 | 0 (0 IDs) | del 1 | 0 fn, 0 en · 0 comments | preservedRevisions |
+| U04 spanish-multi-author | 2 (2 / 0) | – | – | endnotes 1, footnotes 1 | 9 (13 IDs) | del 1 | 0 fn, 0 en · 0 comments | preservedRevisions |
+| U05 french-multi-author | 4 (4 / 0) | – | – | endnotes 1, footnotes 1 | 19 (20 IDs) | ins 2 | 0 fn, 0 en · 0 comments | preservedRevisions |
+| U06 arabic-rtl-revisions | 78 (76 / 2: revisionObject 2) | table 3 | – | endnotes 1, footer 2, footnotes 1, header 2 | 54 (452 IDs) | del 36, ins 224 | 0 fn, 0 en · 0 comments | preservedRevisions |
 | U07 team-operating-agreement | 64 (64 / 0) | – | field 1 | endnotes 1, footer 1, footnotes 1, header 1 | 0 (0 IDs) | – | 0 fn, 0 en · 0 comments | ok |
 | U08 dispute-resolution | 36 (36 / 0) | – | field 17 | endnotes 1, footnotes 1, header 1 | 0 (0 IDs) | – | 0 fn, 0 en · 0 comments | ok |
 | U09 letter-template | 34 (34 / 0) | – | field 1 | endnotes 1, footnotes 1, header 2 | 0 (0 IDs) | – | 0 fn, 0 en · 0 comments | ok |
 | U10 footnote-deletion | 2 (1 / 1: revisionObject 1) | – | note 1 | endnotes 1, footnotes 1 | 0 (0 IDs) | del 1 | 1 fn, 0 en · 0 comments | preservedRevisions |
 | U11 content-controls | 1 (1 / 0) | contentControl 4 | contentControl 1 | – | 0 (0 IDs) | – | 0 fn, 0 en · 0 comments | ok |
 | U12 contoso-letter | 25 (25 / 0) | – | – | – | 1 (1 IDs) | – | 0 fn, 0 en · 0 comments | ok |
-| U13 two-authors-table | 18 (14 / 4: paragraphMarkRevision 4) | – | – | – | 1 (1 IDs) | del 4, ins 4 | 0 fn, 0 en · 0 comments | preservedRevisions |
-| U14 comments-revisions | 9 (4 / 5: paragraphMarkRevision 5) | – | – | comments 1 | 0 (0 IDs) | ins 10, del 1 | 0 fn, 0 en · 20 comments | preservedRevisions |
+| U13 two-authors-table | 18 (18 / 0) | – | – | – | 5 (5 IDs) | del 2, ins 2 | 0 fn, 0 en · 0 comments | preservedRevisions |
+| U14 comments-revisions | 9 (6 / 3: revisionObject 3) | – | – | comments 1 | 2 (2 IDs) | ins 9 | 0 fn, 0 en · 20 comments | preservedRevisions |
 | U15 comments-notes-headers | 3 (3 / 0) | – | note 2, object 1 | comments 1, endnotes 1, footer 1, footnotes 1, header 1 | 0 (0 IDs) | – | 1 fn, 1 en · 7 comments | ok |
 | U16 comments-rich | 14 (14 / 0) | – | – | comments 1 | 0 (0 IDs) | – | 0 fn, 0 en · 4 comments | ok |
 | U17 first-page-headers | 10 (10 / 0) | – | break 4 | endnotes 1, footnotes 1, header 2 | 0 (0 IDs) | – | 0 fn, 0 en · 0 comments | ok |
 | U18 hyperlinks | 2 (2 / 0) | – | – | – | 0 (0 IDs) | – | 0 fn, 0 en · 0 comments | ok |
 | U19 image | 2 (2 / 0) | – | image 1 | – | 0 (0 IDs) | – | 0 fn, 0 en · 0 comments | ok |
 
-Out of scope in P2: Worker/Durable Object host, CanvasView, PDF, tracked moves, tracked
-formatting, comment editing.
+Out of scope in P2/P2b: Worker/Durable Object host, CanvasView, PDF, tracked moves, tracked
+formatting, comment editing, joining or splitting across a tracked paragraph mark.
