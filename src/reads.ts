@@ -2,12 +2,12 @@ import type { Node } from "prosemirror-model";
 import { refuse } from "./errors.ts";
 import { base64url, fromBase64url, utf8, utf8Length } from "./hash.ts";
 import { LIMITS } from "./limits.ts";
-import { table, validId } from "./model.ts";
+import { recent, table, validId } from "./model.ts";
 import { blockText, inlineJSON, isBoundary } from "./text.ts";
 
 export type TB = { id: string; "node": Node; pos: number; text: string; path: string[]; heading: number | null };
 type Outline = { blocks: TB[]; headings: { i: number; level: number }[] };
-const outlines = new WeakMap<Node, Outline>();
+const outlines = recent<Outline>(8);
 
 /** Textblocks in document order with their enclosing heading path. */
 export function outline(doc: Node): Outline {
@@ -68,15 +68,17 @@ const safeSlice = (s: string, a: number, b: number) => {
   return s.slice(Math.max(0, a), Math.max(a, b));
 };
 
-export function findAll(doc: Node, tx: number, text: unknown, under: unknown): Match[] {
+/** Matches of `text`; only the first `keep` are built (H6: counting the rest costs no memory). */
+export function findAll(doc: Node, tx: number, text: unknown, under: unknown, keep = Infinity): { total: number; matches: Match[] } {
   if (typeof text !== "string" || !text) return refuse("InvalidRequest", "text must be a non-empty string");
   const out: Match[] = [];
+  let total = 0;
   for (const b of scope(doc, under)) {
     let k = b.text.indexOf(text);
     while (k >= 0) {
       const end = k + text.length;
       if (isBoundary(b.text, k) && isBoundary(b.text, end)) {
-        out.push({
+        if (total++ < keep) out.push({
           handle: makeHandle(tx, b.id, k, end, text),
           block: b.id, from: k, to: end, text,
           quote: { before: safeSlice(b.text, k - LIMITS.quoteChars, k), after: safeSlice(b.text, end, end + LIMITS.quoteChars) },
@@ -86,7 +88,7 @@ export function findAll(doc: Node, tx: number, text: unknown, under: unknown): M
       } else k = b.text.indexOf(text, k + 1);
     }
   }
-  return out;
+  return { total, matches: out };
 }
 
 export function readBlock(b: TB, tx: number, proposals: string[]) {

@@ -23,5 +23,8 @@
     "esbuild": "0.28.2",
     "typescript": "7.1.2",
     "workerd": "1.20261216.1"
+  },
+  "scripts": {
+    "build:worker": "node worker/build.mjs"
   }
 }

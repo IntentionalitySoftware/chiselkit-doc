@@ -1,0 +1,9 @@
+{
+ "licence": "CC0-1.0 (original constructions by gate3/construct/construct3.py; the frozen bytes are authoritative)",
+ "built": "python3 -B gate3/construct/construct3.py <dir> (Python 3.14, Pillow 12.1; reproduces these bytes)",
+ "files": {
+  "L1-licence-agreement.docx": { "bytes": 19626, "sha256": "5456b510d746f66f689a450475904131f08f83812df8417c975020e9d53fafda", "pages": 10, "what": "a software licence agreement under negotiation: numbered clauses, definitions, split runs (\"30\" in two runs), three pending revisions by another reviewer, a comment, a footnote, a logo, four tables, header and footer" },
+  "L2-illustrated-report.docx": { "bytes": 3175546, "sha256": "fa8efb0d9158e3ada2418ff048e7be61f6b9ddda5fec5fc355c3917ef1dfb7fc", "pages": 30, "what": "an illustrated annual report: 16 JPEG figures, 9 tables, a landscape section, 8 footnotes, captions with SEQ fields, lists, headers and footers" }
+ },
+ "pages": "LibreOffice 26.2 PDF conversion page counts"
+}
