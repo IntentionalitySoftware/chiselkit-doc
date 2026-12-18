@@ -83,7 +83,7 @@ export function convertDocx(doc: DocxDocument, alloc: () => string) {
       : schema.nodes.paragraph.create(common, content);
     if (!r.locked) {
       const text = blockText(node);
-      for (const g of groupRevisions(r)) proposals.push({ block: id, from: g.from, to: g.to, oldText: text.slice(g.from, g.to), newText: g.newText, author: g.author, date: g.date, revisions: g.ids });
+      for (const g of groupRevisions(r)) if (g.from < g.to || g.newText) proposals.push({ block: id, from: g.from, to: g.to, oldText: text.slice(g.from, g.to), newText: g.newText, author: g.author, date: g.date, revisions: g.ids });
     }
     return node;
   };
