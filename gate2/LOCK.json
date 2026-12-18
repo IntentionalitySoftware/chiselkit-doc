@@ -1,9 +1,9 @@
 {
-  "lockedAt": "p2-lock-1",
+  "lockedAt": "p2-lock-2",
   "files": {
     "build-expected.ts": "12801ae17e8493cf282da2ce7837e687fa4719c06d9d40d375f0fe64dd477428",
     "cases/exchange.ts": "fa03db22e002f33295c04f1428c04b861db7401893c9b8dba974d86e327b706e",
-    "cases/refusals.ts": "962446cc01f09c1ab54f70feb0d3e635ede34818c18586a9d7c5e1cdd6fd2328",
+    "cases/refusals.ts": "790d30d0bc58ab936bad15c9653f9c9962bd1a9853ad1aa045f7ee657c63340a",
     "construct/construct.py": "e3f403375f17a344d319ad3c10a7476de338df3ce4c3b2e442a2c4af4d541bb9",
     "corpus/K1-services-agreement.docx": "f0a8a2dff63d21957afbe6b5083061794a4d52d8afaa0b13e90cf3ba5759a247",
     "corpus/K2-nda-table-revision.docx": "9d88edfbe1303cc163125ba41e9e3d86b5794469a3b84cc37270b2200c94f73d",
@@ -37,7 +37,7 @@
     "corpus/manifest.json": "197f92cc6c689a13c939002f8962a5fa80b23061c1da04eb5a00a8d05a87e921",
     "expected.json": "f86213d3fac010a63c61c791f0e98f16e96b75adea266d0340044ef655c1a7a8",
     "fixtures.json": "52a1af6fe4213b2c346d4f17dbecd35fc400ec7979e45f8946f07022810aef2d",
-    "lib2.ts": "94f57ba8281567a61ab0ff95b4911bb6cd599fe7d542a964dde62c29b6deb2ce",
+    "lib2.ts": "6920e4c28ad25cf16500788448276d3079a7e732691e0ecf38f26cd75fb12c80",
     "run.ts": "74739d44424ad344999ebc032301be51b47782e5b7219ffbc55d571d5620cd84"
   }
 }

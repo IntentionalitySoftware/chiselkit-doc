@@ -2,7 +2,7 @@
 import { readFileSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { ACT, canon, check, ctx, eq, fail, ok, refused, resolveWithDocxkeun, sameEntriesExcept, skeleton, type Case } from "../../gate/lib.ts";
-import { annotationIds, census, chars, escapeAttrGt, paragraphs, part, rejectChars, relIds, revisionXml } from "../../gate2/lib2.ts";
+import { annotationIds, census, chars, escapeAttrGt, paragraphs, part, rejectChars, relIds, revisionXml, validatorPath } from "../../gate2/lib2.ts";
 import { lockFeatures, markOf } from "../lib2b.ts";
 
 const dir = new URL("../", import.meta.url);
@@ -242,7 +242,7 @@ const jcases: Case[] = [
 ];
 
 // ---- V2: validator -----------------------------------------------------------------------------
-const validator = new URL("../gate2/tools/ooxml-validate-osx-arm64/ooxml-validate", dir);
+const validator = validatorPath();
 const validatorCase: Case = {
   id: "V2", section: "validation", title: "no new Open XML SDK errors on any P2b output (by error ID and part) versus its source",
   run: async () => {

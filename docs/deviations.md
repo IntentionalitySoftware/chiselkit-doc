@@ -121,3 +121,21 @@ recorded when they are decided, never to make a failing gate case pass.
 * **Ruling:** such revisions are preserved verbatim and counted under
   `revisions.preserved`. Found while unlocking tracked-mark paragraphs (U14 paragraph 0).
 * **Owner:** CHIS-180.
+
+## D-10 · stale block IDs in `preservedRevisions` after a snapshot restore (known, not fixed)
+
+* **Area:** `restoreDoc` → `exportDocx({ mode: "clean" })`.
+* **Actual:** the restored core re-converts the source with throwaway block IDs, so the
+  refusal's `details.blocks` do not name the document's blocks. The refusal itself (code,
+  reason) is correct.
+* **Ruling:** recorded for a later phase (Captain, 18 Dec 2026).
+* **Owner:** CHIS-180.
+
+## D-11 · `capabilities()` after a snapshot restore omits unused header/footer parts (known, not fixed)
+
+* **Area:** `restoreDoc` → `capabilities()`.
+* **Actual:** the restore path does not add header, footer and note parts that no section
+  uses (`unusedStoryParts`), so those `part:*` regions are missing. The parts themselves
+  are still written back byte for byte.
+* **Ruling:** recorded for a later phase (Captain, 18 Dec 2026).
+* **Owner:** CHIS-180.

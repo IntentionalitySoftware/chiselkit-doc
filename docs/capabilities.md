@@ -94,6 +94,12 @@ imported proposal (`revisionIds`) or under `preserved` by element name.
   spanning paragraphs: U02 now locks 3 of 171 paragraphs (was 94), U06 2 of 78 (was 39),
   K4 none (was 1). P2b gate `M-*` checks every lock against an independent count of
   those features.
+* Doc does not accept or reject another reviewer's tracked paragraph mark (it would join
+  or split paragraphs across the mark). Users resolve those in Word; Doc keeps them
+  verbatim and they stay independently decidable there (v1 known gap).
+* After `restoreDoc` from a snapshot, the `preservedRevisions` refusal's `blocks` name
+  stale block IDs, and `capabilities()` omits header/footer parts that no section uses
+  (D-10, D-11).
 * A tracked insertion or deletion that changes no text (for example an inserted comment
   reference) is kept verbatim under `revisions.preserved`, not offered as a proposal.
 

@@ -18,3 +18,8 @@ No fixture or expected outcome (`fixtures.json`, `expected.json`) has changed.
   and its revisions are not offered as proposals. When the joined paragraph shows a lock
   feature (independent `lockFeatures`), T now requires the core to report it locked and
   checks the decision through docxkeun instead (same expected views).
+
+## 2b-A2 · platform-aware validator path (re-lock `p2b-lock-3`)
+
+V2 hardcoded the osx-arm64 validator build. It now uses `validatorPath()` from
+`gate2/lib2.ts` (gate2 amendment A1). No case logic, fixture or expected outcome changed.

@@ -95,4 +95,10 @@ export function escapeAttrGt(xml: string): string {
   }
   return out;
 }
+/** The ooxml-validate build for this platform, as installed by scripts/fetch-validator.sh. */
+export function validatorPath(): URL {
+  const os = process.platform === "darwin" ? "osx" : process.platform;
+  const arch = process.arch === "x64" ? "x64" : process.arch;
+  return new URL("tools/ooxml-validate-" + os + "-" + arch + "/ooxml-validate", import.meta.url);
+}
 export { paragraphs, part, zipEntries, type Para };
