@@ -2,3 +2,5 @@ node_modules/
 gate/out/
 gate/workerd/out/
 *.log
+gate2/out/
+gate2/tools/
