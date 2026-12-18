@@ -38,6 +38,8 @@ type Entry = {
   kind: string; proposalsBefore?: Proposal[];
 };
 type SourceRec = { kind: "blank" | "markdown" | "docx"; sha256: string; bytes?: Uint8Array; docx?: DocxSource };
+/** Provenance of one tx (H1 `log({ detail: true })`, H2 `history`). */
+export type Detail = { tx: number; release: string; op: string; kind: string; ctx: Ctx | null; edited: string[]; review: ChangeSet["review"] };
 
 const TIME_RE = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])T([01]\d|2[0-3]):[0-5]\d:[0-5]\dZ$/;
 const KINDS = new Set(["person", "agent", "system"]);
@@ -111,6 +113,10 @@ export class DocCore {
   private base = 0;
   private states: State[] = [];
   private entries: Entry[] = [];
+  /** The import's state: the DOCX export base and the untouched-bytes reference. */
+  private origin: State | null = null;
+  /** Provenance of tx 0 to `base` on a restored core (H2). */
+  private history: Detail[] | null = null;
 
   /** @internal */
   constructor(source: SourceRec, idSeed: string) {
@@ -145,6 +151,7 @@ export class DocCore {
     core.commitIds(ids);
     const d = digestsOf(doc, proposals);
     core.states.push({ doc, proposals, ...d });
+    core.origin = core.states[0];
     core.entries.push({ tx: 0, release: RELEASE, op: "open", ctx, input: { idSeed, source: input }, digest: d.digest, changes: null, local: [], inverse: [], transitions: [], edited: [], kind: "open" });
     return core;
   }
@@ -200,6 +207,14 @@ export class DocCore {
     return { tx: at as number, s: this.states[(at as number) - this.base] };
   }
   private entry(tx: number) { return this.entries[tx - this.base]; }
+  /** The oldest tx whose provenance this core knows. */
+  private get floor() { return this.history ? 0 : this.base; }
+  /** Provenance of tx `t`: the restored history at or before the base, else the entry. */
+  private meta(t: number): Detail | undefined {
+    if (this.history && t <= this.base) return this.history[t];
+    const e = this.entry(t);
+    return e && { tx: e.tx, release: e.release, op: e.op, kind: e.kind, ctx: e.ctx, edited: e.edited, review: e.changes?.review ?? [] };
+  }
   private args(a: unknown): Record<string, any> {
     if (a === undefined) return {};
     if (!a || typeof a !== "object" || Array.isArray(a)) return refuse("InvalidRequest", "arguments must be an object");
@@ -314,8 +329,8 @@ export class DocCore {
       const { tx, s } = this.stateAt(args.at);
       const limit = args.limit === undefined ? LIMITS.defaultFindResults : args.limit;
       if (!intIn(limit, 1, LIMITS.maxFindResults)) refuse("InvalidRequest", "limit must be 1–" + LIMITS.maxFindResults);
-      const all = findAll(s.doc, tx, args.text, args.under);
-      return { tx, total: all.length, matches: all.slice(0, limit), truncated: all.length > limit };
+      const all = findAll(s.doc, tx, args.text, args.under, limit);
+      return { tx, total: all.total, matches: all.matches, truncated: all.total > limit };
     });
   }
 
@@ -366,12 +381,12 @@ export class DocCore {
       const args = this.args(a);
       const { tx, s } = this.stateAt(args.at);
       if (typeof args.block !== "string" || !table(s.doc).info.has(args.block)) refuse("UnknownBlock", "no block " + JSON.stringify(args.block), { block: args.block });
-      for (let t = tx; t > this.base; t--) {
-        const e = this.entry(t);
+      for (let t = tx; t > this.floor; t--) {
+        const e = this.meta(t)!;
         if (e.edited.includes(args.block)) return { tx, block: args.block, actor: clone(e.ctx!.actor), editTx: t, time: e.ctx!.time };
       }
-      const e = this.entry(this.base);
-      return { tx, block: args.block, actor: clone(e.ctx?.actor ?? null), editTx: this.base, time: e.ctx?.time ?? null };
+      const e = this.meta(this.floor)!;
+      return { tx, block: args.block, actor: clone(e.ctx?.actor ?? null), editTx: this.floor, time: e.ctx?.time ?? null };
     });
   }
 
@@ -382,19 +397,22 @@ export class DocCore {
         const p = this.cur.proposals.find((x) => x.id === args.proposal);
         if (!p) return refuse("ProposalNotFound", "no proposal " + JSON.stringify(args.proposal), { proposal: args.proposal });
         const history: unknown[] = [];
-        for (const e of this.entries) for (const r of e.changes?.review ?? []) if (r.proposal === p.id) history.push({ tx: e.tx, op: e.op, actor: clone(e.ctx?.actor ?? null), time: e.ctx?.time ?? null, from: r.from, to: r.to });
-        const created = this.entries.find((e) => e.tx === p.createdTx);
+        for (let t = this.floor; t <= this.headTx; t++) {
+          const e = this.meta(t)!;
+          for (const r of e.review) if (r.proposal === p.id) history.push({ tx: e.tx, op: e.op, actor: clone(e.ctx?.actor ?? null), time: e.ctx?.time ?? null, from: r.from, to: r.to });
+        }
+        const created = p.createdTx >= this.floor && p.createdTx <= this.headTx ? this.meta(p.createdTx) : undefined;
         const proposer = p.source === IMPORTED ? { actor: null, tx: p.createdTx, time: p.createdAt } : { actor: clone(p.actor), tx: p.createdTx, time: created?.ctx?.time ?? p.createdAt };
         const reviewer = p.decidedTx !== null && (p.status === "accepted" || p.status === "rejected")
-          ? { actor: clone(p.decidedBy), tx: p.decidedTx, time: this.entry(p.decidedTx).ctx!.time, decision: p.status === "accepted" ? "accept" : "reject" }
+          ? { actor: clone(p.decidedBy), tx: p.decidedTx, time: this.meta(p.decidedTx)!.ctx!.time, decision: p.status === "accepted" ? "accept" : "reject" }
           : null;
         return { proposal: p.id, author: p.author, authenticated: p.authenticated, proposer, reviewer, reason: p.reason, revisions: [...p.revisions], status: p.status, stale: p.stale, history };
       }
       if (args.block !== undefined) {
         if (typeof args.block !== "string") refuse("InvalidRequest", "block must be a string");
         const history: unknown[] = [];
-        for (let t = this.headTx; t > this.base && history.length < 50; t--) {
-          const e = this.entry(t);
+        for (let t = this.headTx; t > this.floor && history.length < 50; t--) {
+          const e = this.meta(t)!;
           if (e.edited.includes(args.block)) history.push({ tx: t, op: e.op, kind: e.kind, actor: clone(e.ctx!.actor), time: e.ctx!.time });
         }
         if (!history.length && !table(this.cur.doc).info.has(args.block)) refuse("UnknownBlock", "no block " + JSON.stringify(args.block), { block: args.block });
@@ -454,8 +472,20 @@ export class DocCore {
     });
   }
 
-  log() {
-    return outcome(() => ({ entries: this.entries.map((e) => ({ tx: e.tx, release: e.release, op: e.op, ctx: clone(e.ctx), input: clone(e.input), digest: e.digest })) }));
+  /** The replay log (p1 §9); H1: `from` keeps entries with tx >= from, `detail` gives provenance instead. */
+  log(a?: unknown) {
+    return outcome(() => {
+      const args = this.args(a);
+      const from = args.from === undefined ? 0 : args.from;
+      if (!Number.isInteger(from)) refuse("InvalidRequest", "from must be an integer tx");
+      if (args.detail !== undefined && typeof args.detail !== "boolean") refuse("InvalidRequest", "detail must be a boolean");
+      if (args.detail === true) {
+        const out: Detail[] = [];
+        for (let t = Math.max(from, this.floor); t <= this.headTx; t++) out.push(clone(this.meta(t)!));
+        return { entries: out };
+      }
+      return { entries: this.entries.filter((e) => e.tx >= from).map((e) => ({ tx: e.tx, release: e.release, op: e.op, ctx: clone(e.ctx), input: clone(e.input), digest: e.digest })) };
+    });
   }
 
   changesSince(a?: unknown) {
@@ -501,8 +531,8 @@ export class DocCore {
       if (this.source.kind !== "docx") refuse("ExportUnsupported", "this document was not imported from DOCX", { reason: "noSource", blocks: [] });
       const pr = this.source.docx!.preserved;
       if (args.mode === "clean" && Object.keys(pr).length) refuse("ExportUnsupported", "the document holds tracked changes that are preserved, not editable (" + Object.keys(pr).join(", ") + "); a clean export would have to resolve them", { reason: "preservedRevisions", blocks: [...this.source.docx!.preservedBlocks] });
-      const first = this.states[0];
-      const contentSame = s.contentDigest === first.contentDigest && this.base === 0;
+      const first = this.origin ?? this.states[0];
+      const contentSame = s.contentDigest === first.contentDigest && (this.origin !== null || this.base === 0);
       const untouched = contentSame && (args.mode === "tracked" ? s.reviewDigest === first.reviewDigest : first.proposals.length === 0);
       if (untouched) return { tx, bytes: this.source.bytes!.slice(), mode: args.mode, untouched: true, revisions: {} };
       const r = await exportDocx({ bytes: this.source.bytes!, source: this.source.docx!, base: first.doc, doc: s.doc, proposals: s.proposals, mode: args.mode });
@@ -530,8 +560,9 @@ export class DocCore {
     const doc = this.cur.doc;
     if (typeof at === "string") {
       const h = parseHandle(at);
-      if (!h || h.tx > this.headTx || h.tx < this.base) return refuse("HandleExpired", "not a valid handle; read again");
+      if (!h || h.tx > this.headTx || h.tx < 0) return refuse("HandleExpired", "not a valid handle; read again");
       if (this.headTx - h.tx > LIMITS.handleMaxAge) refuse("HandleExpired", "handle is older than " + LIMITS.handleMaxAge + " transactions; read again", { tx: h.tx, headTx: this.headTx });
+      if (h.tx < this.base) refuse("HandleExpired", "not a valid handle; read again");
       const m = this.mapAcross({ block: h.block, from: h.from, to: h.to }, h.tx, "handle");
       if (m === "changed" || m === "vanished") this.conflict(m, h.block);
       const r = m as Range;
@@ -543,9 +574,10 @@ export class DocCore {
     if (!at || typeof at !== "object") return refuse("InvalidRequest", "at must be a handle, a range or a match");
     const t = at as Record<string, any>;
     if (typeof t.match === "string") {
-      const all = findAll(doc, this.headTx, t.match, t.under);
-      if (!all.length) refuse("NoMatch", "no match for " + JSON.stringify(t.match), { text: t.match });
-      if (all.length > 1) refuse("AmbiguousMatch", JSON.stringify(t.match) + " matches " + all.length + " times; use a handle or narrow with under", { count: all.length, candidates: all.slice(0, 5).map((m) => ({ block: m.block, from: m.from, to: m.to, quote: m.quote, path: m.path, handle: m.handle })) });
+      const found = findAll(doc, this.headTx, t.match, t.under, 5);
+      const all = found.matches;
+      if (!found.total) refuse("NoMatch", "no match for " + JSON.stringify(t.match), { text: t.match });
+      if (found.total > 1) refuse("AmbiguousMatch", JSON.stringify(t.match) + " matches " + found.total + " times; use a handle or narrow with under", { count: found.total, candidates: all.slice(0, 5).map((m) => ({ block: m.block, from: m.from, to: m.to, quote: m.quote, path: m.path, handle: m.handle })) });
       return { block: all[0].block, from: all[0].from, to: all[0].to };
     }
     if (typeof t.block === "string") {
@@ -864,12 +896,15 @@ export class DocCore {
       const args = this.args(a);
       const ctx = checkCtx(args.ctx);
       const diffLimit = this.diffLimit(args.diffLimit);
-      const T = this.checkTx(args.tx, "tx");
+      const held = args.state !== undefined && Number.isInteger(args.tx) && args.tx >= 0 && args.tx < this.base;
+      const T = held ? (args.tx as number) : this.checkTx(args.tx, "tx");
       if (args.baseTx !== undefined) {
-        const b = this.checkTx(args.baseTx, "baseTx");
+        if (!Number.isInteger(args.baseTx)) refuse("InvalidRequest", "baseTx must be an integer tx");
+        if (args.baseTx < 0 || args.baseTx > this.headTx) refuse("TxOutOfRange", "baseTx " + args.baseTx + " is outside " + (this.history ? 0 : this.base) + "–" + this.headTx, { headTx: this.headTx });
+        const b = args.baseTx as number;
         if (b < this.headTx) refuse("Conflict", "changed since baseTx " + b, { headTx: this.headTx, reason: "stale", blocks: [] });
       }
-      const target = this.states[T - this.base];
+      const target = held ? DocCore.stateOf(args.state, T) : this.states[T - this.base];
       const { d, ids } = this.draft();
       const blocks: unknown[] = [];
       target.doc.forEach((c) => blocks.push(specOf(c)));
@@ -882,16 +917,52 @@ export class DocCore {
   // ---- replay and restore -------------------------------------------------------------------
   /** @internal */
   setRelease(tx: number, release: string) { this.entry(tx).release = release; }
+  /** @internal The document state a snapshot holds, for revertTo's `state` (H4). */
+  static stateOf(snap: any, tx: number): State {
+    if (!snap || snap.format !== SNAPSHOT_FORMAT || snap.tx !== tx) refuse("InvalidRequest", "state must be the snapshot of tx " + tx);
+    let doc: Node;
+    try { doc = schema.nodeFromJSON(snap.doc); } catch (e) { return refuse("InvalidRequest", "state document unreadable"); }
+    const proposals: Proposal[] = clone(snap.proposals ?? []);
+    return { doc, proposals, ...digestsOf(doc, proposals) };
+  }
+  /** @internal Replays log entries after the head (replayDoc's loop; H2, H3). */
+  async replay(log: any[], verify: boolean, from: number) {
+    const mismatch = (tx: number, why: string): never => refuse("ReplayMismatch", "replay differs at tx " + tx + ": " + why, { tx });
+    for (let i = from; i < log.length; i++) {
+      const e = log[i];
+      const want = this.headTx + 1;
+      if (!e || e.tx !== want) mismatch(want, "entries must be consecutive");
+      const call = { ...(e.input ?? {}), ctx: e.ctx };
+      let r: Outcome<unknown>;
+      switch (e.op) {
+        case "apply": r = this.apply(call); break;
+        case "propose": r = this.propose(call); break;
+        case "accept": r = this.accept(call); break;
+        case "reject": r = this.reject(call); break;
+        case "undo": r = this.undo(call); break;
+        case "revertTo": r = this.revertTo(call); break;
+        default: return mismatch(e.tx, "unknown op " + e.op);
+      }
+      if (!r.ok) mismatch(e.tx, r.code + " " + r.message);
+      const h = this.head();
+      if (!h.ok || h.value.tx !== e.tx || (verify && h.value.digest !== e.digest)) mismatch(e.tx, "digest");
+      this.setRelease(e.tx, typeof e.release === "string" ? e.release : RELEASE);
+    }
+  }
+  /** @internal */
+  setHistory(history: unknown) {
+    if (!Array.isArray(history) || history.length !== this.base + 1 || history.some((h, i) => !h || h.tx !== i || !Array.isArray(h.edited) || !Array.isArray(h.review))) refuse("InvalidRequest", "history must hold the provenance of tx 0 to the snapshot's tx");
+    this.history = clone(history as Detail[]);
+  }
   /** @internal */
   static async fromSnapshot(sourceIn: unknown, snap: any): Promise<DocCore> {
     if (!snap || snap.format !== SNAPSHOT_FORMAT) refuse("InvalidRequest", "not a " + SNAPSHOT_FORMAT + " snapshot");
     const { rec } = DocCore.checkSource(sourceIn);
     if (snap.source?.sha256 !== rec.sha256) refuse("InvalidRequest", "snapshot belongs to another source");
-    const core = new DocCore(rec, snap.idSeed);
-    if (rec.kind === "docx") {
-      const pkg = await openPackage(rec.bytes!);
-      rec.docx = convertDocx(pkg, () => "x").source;
-    }
+    // Re-import with the snapshot's ID seed: the import's block IDs and parts, and the export base (H2).
+    const imported = await DocCore.create({ actor: { id: "restore", kind: "system" }, time: "1970-01-01T00:00:00Z" }, snap.idSeed, sourceIn);
+    const core = new DocCore(imported.source, snap.idSeed);
+    core.origin = imported.states[0];
     let doc: Node;
     try { doc = schema.nodeFromJSON(snap.doc); } catch (e) { return refuse("ImportFailed", "snapshot document unreadable: " + (e instanceof Error ? e.message : String(e))); }
     const proposals: Proposal[] = clone(snap.proposals ?? []);
@@ -933,28 +1004,11 @@ export async function replayDoc(a: unknown): Promise<Outcome<DocCore>> {
       if (e instanceof Refusal && e.code === "InvalidRequest" && !args.source) throw e;
       return mismatch(0, e instanceof Error ? e.message : String(e));
     }
+    const verify = args.verify !== false;
     const h0 = core.head();
-    if (!h0.ok || h0.value.digest !== e0.digest) mismatch(0, "import digest");
+    if (verify && (!h0.ok || h0.value.digest !== e0.digest)) mismatch(0, "import digest");
     core.setRelease(0, e0.release ?? RELEASE);
-    for (let i = 1; i < log.length; i++) {
-      const e = log[i];
-      if (!e || e.tx !== i) mismatch(i, "entries must be consecutive");
-      const call = { ...(e.input ?? {}), ctx: e.ctx };
-      let r: Outcome<unknown>;
-      switch (e.op) {
-        case "apply": r = core.apply(call); break;
-        case "propose": r = core.propose(call); break;
-        case "accept": r = core.accept(call); break;
-        case "reject": r = core.reject(call); break;
-        case "undo": r = core.undo(call); break;
-        case "revertTo": r = core.revertTo(call); break;
-        default: return mismatch(i, "unknown op " + e.op);
-      }
-      if (!r.ok) mismatch(i, r.code + " " + r.message);
-      const h = core.head();
-      if (!h.ok || h.value.tx !== i || h.value.digest !== e.digest) mismatch(i, "digest");
-      core.setRelease(i, typeof e.release === "string" ? e.release : RELEASE);
-    }
+    await core.replay(log, verify, 1);
     return core;
   });
 }
@@ -962,6 +1016,21 @@ export async function replayDoc(a: unknown): Promise<Outcome<DocCore>> {
 export async function restoreDoc(a: unknown): Promise<Outcome<DocCore>> {
   return outcomeAsync(async () => {
     const args = (a ?? {}) as Record<string, any>;
-    return DocCore.fromSnapshot(args.source, args.snapshot);
+    const core = await DocCore.fromSnapshot(args.source, args.snapshot);
+    if (args.history !== undefined) core.setHistory(args.history);
+    if (args.log !== undefined) {
+      if (!Array.isArray(args.log)) refuse("InvalidRequest", "log must be an array of entries");
+      const verify = args.verify !== false;
+      const log = args.log as any[];
+      let i = 0;
+      const S = (args.snapshot as any).tx;
+      if (log[0]?.tx === S) {
+        const h = core.head();
+        if (verify && (!h.ok || h.value.digest !== log[0].digest)) refuse("ReplayMismatch", "replay differs at tx " + S + ": snapshot digest", { tx: S });
+        i = 1;
+      }
+      await core.replay(log, verify, i);
+    }
+    return core;
   });
 }

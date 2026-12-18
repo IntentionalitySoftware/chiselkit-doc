@@ -13,7 +13,15 @@ export type Table = {
   parents: (string | null)[];
 };
 
-const tables = new WeakMap<Node, Table>();
+/** A cache of the few most recently used documents: history states keep no derived tables. */
+export function recent<V>(size: number) {
+  const m = new Map<Node, V>();
+  return {
+    get(k: Node) { const v = m.get(k); if (v !== undefined) { m.delete(k); m.set(k, v); } return v; },
+    set(k: Node, v: V) { m.delete(k); m.set(k, v); if (m.size > size) m.delete(m.keys().next().value!); },
+  };
+}
+const tables = recent<Table>(8);
 
 /** Every block of a document by ID, in pre-order. Cached per (immutable) document node. */
 export function table(doc: Node): Table {

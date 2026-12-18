@@ -1,4 +1,4 @@
-# Deviation register (P1, P2)
+# Deviation register (P1, P2, P3)
 
 Each entry: fixture or area, expected, actual, user impact, ruling, owner. Entries are
 recorded when they are decided, never to make a failing gate case pass.
@@ -122,20 +122,48 @@ recorded when they are decided, never to make a failing gate case pass.
   `revisions.preserved`. Found while unlocking tracked-mark paragraphs (U14 paragraph 0).
 * **Owner:** CHIS-180.
 
-## D-10 · stale block IDs in `preservedRevisions` after a snapshot restore (known, not fixed)
+## D-10 · stale block IDs in `preservedRevisions` after a snapshot restore (fixed in P3)
 
 * **Area:** `restoreDoc` → `exportDocx({ mode: "clean" })`.
 * **Actual:** the restored core re-converts the source with throwaway block IDs, so the
   refusal's `details.blocks` do not name the document's blocks. The refusal itself (code,
   reason) is correct.
-* **Ruling:** recorded for a later phase (Captain, 18 Dec 2026).
-* **Owner:** CHIS-180.
+* **Ruling:** recorded for a later phase (Captain, 18 Dec 2026). **Fixed in P3** (p3 §13 H2):
+  a restore re-imports the source with the snapshot's ID seed, so the refusal names the
+  document's blocks.
+* **Owner:** CHIS-180; fix CHIS-186.
 
-## D-11 · `capabilities()` after a snapshot restore omits unused header/footer parts (known, not fixed)
+## D-11 · `capabilities()` after a snapshot restore omits unused header/footer parts (fixed in P3)
 
 * **Area:** `restoreDoc` → `capabilities()`.
 * **Actual:** the restore path does not add header, footer and note parts that no section
   uses (`unusedStoryParts`), so those `part:*` regions are missing. The parts themselves
   are still written back byte for byte.
-* **Ruling:** recorded for a later phase (Captain, 18 Dec 2026).
-* **Owner:** CHIS-180.
+* **Ruling:** recorded for a later phase (Captain, 18 Dec 2026). **Fixed in P3** (p3 §13 H2):
+  the restore path runs the import, `unusedStoryParts` included.
+* **Owner:** CHIS-180; fix CHIS-186.
+
+## D-12 · a tracked export refused proposals on paragraphs the core inserted (fixed in P3)
+
+* **Area:** `exportDocx({ mode: "tracked" })` with an open core proposal in a paragraph
+  inserted by `apply` (`insertBlock`, `splitBlock`).
+* **Expected (p1 §9):** the proposal is written as `w:del`/`w:ins` in the new paragraph.
+* **Actual:** `newParagraphXml` wrote the paragraph's accepted text without the proposal, so
+  the export's self-check found the proposal missing and answered `ExportMismatch` ("open
+  proposals").
+* **User impact:** a reviewer could not download a tracked copy once an agent proposed a
+  change inside a paragraph someone had added. Found by the P3 workload (seed 7, L1).
+* **Ruling:** fixed (p3 §13): the new paragraph applies its pending core proposals, last
+  first, as an existing paragraph does. No P1/P2/P2b expected outcome changes.
+* **Owner:** CHIS-186.
+
+## D-13 · `snapshot({ at })` records the head's ID allocator (known, not fixed)
+
+* **Area:** `snapshot({ at })` for a past tx, and `fork` at a past tx (p3 §8).
+* **Actual:** the snapshot's `seq` and `known` are the head's, not those at `at`. A core
+  restored from it allocates IDs from the head's allocator, so its future IDs differ from
+  a core replayed to `at`, though they never collide with any ID the source used.
+* **User impact:** none for a fork (the target is a new document); the Worker's own
+  snapshots are always taken at the head.
+* **Ruling:** recorded; the Worker never restores a past-tx snapshot as a document's history.
+* **Owner:** CHIS-186.

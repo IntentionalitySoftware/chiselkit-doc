@@ -340,6 +340,7 @@ export async function exportDocx(inp: ExportInput): Promise<{ bytes: Uint8Array;
     const { runs, link } = buildRuns(inlineJSON(n), firstRPr ? cloneTree(firstRPr) : null, block);
     if (link !== null) unsupported("link", [block], "new links cannot be written to DOCX");
     insertAt(P, P.children.length, runs);
+    for (const p of [...(corePending.get(block) ?? [])].sort((x, y) => y.from - x.from)) applyProposal(P, p);
     return serialize(P);
   }
 
