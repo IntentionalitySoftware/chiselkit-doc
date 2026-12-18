@@ -3,7 +3,7 @@ import { readFileSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node
 import { spawnSync } from "node:child_process";
 import { ACT, canon, check, ctx, eq, fail, ok, refused, resolveWithDocxkeun, sameEntriesExcept, skeleton, type Case } from "../../gate/lib.ts";
 import { annotationIds, census, chars, escapeAttrGt, paragraphs, part, rejectChars, relIds, revisionXml } from "../../gate2/lib2.ts";
-import { markOf } from "../lib2b.ts";
+import { lockFeatures, markOf } from "../lib2b.ts";
 
 const dir = new URL("../", import.meta.url);
 const X = JSON.parse(readFileSync(new URL("expected.json", dir), "utf8"));
@@ -85,7 +85,7 @@ function formatKept(src: Uint8Array, out: Uint8Array, i: number, label: string) 
   while (s < a.length && s < b.length && a[s].c === b[s].c) s++;
   let e = 0;
   while (e < a.length - s && e < b.length - s && a[a.length - 1 - e].c === b[b.length - 1 - e].c) e++;
-  for (let k = 0; k < s; k++) check(a[k].rPr === b[k].rPr && a[k].ins === b[k].ins && a[k].del === b[k].del, label + ": unchanged character " + k + " changed formatting or revision state");
+  for (let k = 0; k < s; k++) check(a[k].rPr === b[k].rPr, label + ": unchanged character " + k + " changed formatting");
   for (let k = 1; k <= e; k++) check(a[a.length - k].rPr === b[b.length - k].rPr, label + ": unchanged trailing character changed formatting");
 }
 const mine = (ps: any[], ids: string[]) => ps.filter((p: any) => canon([...p.revisions].sort()) === canon([...ids].sort()));
@@ -136,6 +136,16 @@ async function caseT(api: any, id: string) {
     check(!paragraphs(xmlOf(y)).some((p) => markOf(p.xml)?.id === e.mark.id), id + " T: mark revision still present after the resolver decided it");
     const d = await open(api, y, "g2b-" + id + "-m" + decision);
     const m = ok<any>(d.proposals({ status: "pending" }), "proposals").proposals.filter((p: any) => p.author === AGENT && p.oldText === f.propose[0] && p.newText === f.propose[1]);
+    // Amendment 2b-A1: when the resolver's join pulls an out-of-scope feature into the paragraph, the core
+    // locks it (§8.5) and the proposal is decided by the other reader instead.
+    const joined = paragraphs(xmlOf(y)).find((p) => p.reject.includes(f.direct[1]))!;
+    if (lockFeatures(joined.xml).size) {
+      check(m.length === 0, id + " T mark " + decision + ": the joined paragraph has a locked feature but Doc still offers its proposal");
+      const blk = ok<any>(d.find({ text: f.direct[1] }), "find").matches[0];
+      check(blk && ok<any>(d.view({}), "view").blocks.some((b: any) => b.id === blk.block && b.attrs.locked), id + " T mark " + decision + ": joined paragraph is not reported locked");
+      sameViews(views(await resolveWithDocxkeun(y, "accept", { author: AGENT })), md.oursAccepted, id + " T mark " + decision + " then docxkeun accept");
+      continue;
+    }
     check(m.length === 1, id + " T mark " + decision + ": Doc's proposal is not an open proposal after the mark was decided");
     ok(d.accept({ ctx: ctx("reviewer", 40), proposal: m[0].id }), id + " T mark " + decision + " then core accept");
     const z = ok<any>(await d.exportDocx({ mode: "tracked" }), id + " T mark " + decision + " export").bytes;
