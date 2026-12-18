@@ -45,7 +45,7 @@ export async function runSession(api: any, files: Record<string, Uint8Array>): P
   write("T1", d.undo({ ctx: c("person", 8), tx: ins.tx }), "undo insert (dependent)");
   write("T1", d.apply({ ctx: c("person", 9), edits: [{ op: "splitBlock", block: m.block, offset: 33 }] }), "split");
   write("T1", d.revertTo({ ctx: c("reviewer", 10), tx: 2 }), "revert");
-  write("T1", d.undo({ ctx: c("reviewer", 11), tx: 10 }), "undo revert");
+  write("T1", d.undo({ ctx: c("reviewer", 11), tx: 9 }), "undo revert");
   out.exports.T1final = must(await d.exportDocx({ mode: "tracked" }), "final").bytes;
   out.markdown.T1 = must(d.exportMarkdown({ allowLossy: true }), "md").markdown;
   out.heads.T1 = must(d.log(), "log").entries.map((e: any) => e.digest);

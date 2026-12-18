@@ -25,6 +25,7 @@ export async function seededSession(api: any, seed: number, steps: number, check
   const d = await openCorpus(api, "T1", "seeded");
   const writes: any[] = [];
   const words = ["net", "fee", "term", "invoice", "days", "notice"];
+  let decisions = 0, undos = 0;
   for (let i = 0; writes.length < steps && i < steps * 20; i++) {
     const view = ok<any>(d.view({}), "view");
     const tbs = view.blocks.filter((b: any) => Array.isArray(b.content) && !b.attrs.locked && !b.content.some((x: any) => !("text" in x)));
@@ -46,9 +47,11 @@ export async function seededSession(api: any, seed: number, steps: number, check
     else if (roll === 11) {
       const open = ok<any>(d.proposals({ status: "pending" }), "pending").proposals;
       if (!open.length) continue;
-      const p = R.pick(open) as any;
-      o = R.int(2) ? d.accept({ ctx: c, proposal: p.id }) : d.reject({ ctx: c, proposal: p.id });
-    } else if (roll === 12 && head.tx > 0) o = d.undo({ ctx: c, tx: 1 + R.int(head.tx) });
+      const accepting = decisions++ % 2 === 0;
+      const live = open.filter((x: any) => !x.stale);
+      const p = R.pick(accepting && live.length ? live : open) as any;
+      o = accepting ? d.accept({ ctx: c, proposal: p.id }) : d.reject({ ctx: c, proposal: p.id });
+    } else if (roll === 12 && head.tx > 0) o = d.undo({ ctx: c, tx: undos++ % 2 === 0 ? head.tx : 1 + R.int(head.tx) });
     else if (roll === 13 && head.tx > 0) o = d.revertTo({ ctx: c, tx: R.int(head.tx) });
     else continue;
     if (!o.ok) { eq(ok<any>(d.head(), "head"), head, "refused write " + o.code + " changed nothing"); continue; }
