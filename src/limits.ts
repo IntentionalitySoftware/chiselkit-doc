@@ -21,6 +21,7 @@ export const LIMITS = {
   maxReasonChars: 2_000,
   quoteChars: 40,
   outlineTextChars: 80,
+  capabilityBlocks: 20,
 } as const;
 
 export const RELEASE = "chiselkit-doc/p1";

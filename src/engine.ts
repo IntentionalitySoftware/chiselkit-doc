@@ -7,7 +7,7 @@ import { schema } from "./schema.ts";
 import { blockText, hasLeaf } from "./text.ts";
 import { Draft, involved, mapList, mapLoose, mapOne, checkBoundaries, type Edit, type LocalChange, type Range, type Lineage, type IdSource } from "./edits.ts";
 import { describeValue, findAll, outline, parseHandle, readBlock, scope } from "./reads.ts";
-import { convertDocx, openPackage, type DocxSource, type Region } from "./docx/import.ts";
+import { convertDocx, openPackage, unusedStoryParts, type DocxSource, type Region } from "./docx/import.ts";
 import { exportDocx } from "./docx/export.ts";
 import { parseMarkdown, serializeMarkdown } from "./markdown.ts";
 
@@ -133,6 +133,7 @@ export class DocCore {
       const r = convertDocx(pkg, () => ids.alloc());
       doc = r.doc;
       imported = r.proposals;
+      r.source.parts.push(...(await unusedStoryParts(pkg, r.source.parts)));
       rec.docx = r.source;
     } else if (rec.kind === "markdown") doc = parseMarkdown((sourceIn as any).text, () => ids.alloc());
     else doc = schema.nodes.doc.create(null, [schema.nodes.paragraph.create({ id: ids.alloc() })]);
@@ -259,6 +260,51 @@ export class DocCore {
       for (const p of this.source.docx?.parts ?? []) regions.push({ ...p });
       const pending = s.proposals.filter((p) => p.status === "pending");
       return describeValue({ tx, digest: s.digest, proposals: { pending: pending.length, stale: pending.filter((p) => p.stale).length }, blocks: o.blocks.length }, entries, regions, budget);
+    });
+  }
+
+  /** What the agent can edit, what is preserved and why (p2 §2). */
+  capabilities(a?: unknown) {
+    return outcome(() => {
+      const { tx, s } = this.stateAt(this.args(a).at);
+      const t = table(s.doc);
+      type Reg = { kind: string; status: "editable" | "preserved"; count: number; reason?: string; blocks?: string[] };
+      const regs = new Map<string, Reg>();
+      const add = (kind: string, status: Reg["status"], block: string | null, reason?: string) => {
+        let r = regs.get(kind);
+        if (!r) { r = { kind, status, count: 0 }; if (reason) r.reason = reason; if (block !== null) r.blocks = []; regs.set(kind, r); }
+        r.count++;
+        if (block !== null && r.blocks!.length < LIMITS.capabilityBlocks && r.blocks![r.blocks!.length - 1] !== block) r.blocks!.push(block);
+      };
+      const blocks = { textblocks: 0, editable: 0, locked: 0, opaque: 0 };
+      for (const id of t.order) {
+        const info = t.info.get(id)!;
+        const n = info.node;
+        if (n.type.name === "opaque") { blocks.opaque++; add("opaque:" + n.attrs.kind, "preserved", id, "preserved block, written back unchanged"); continue; }
+        if (!n.isTextblock) continue;
+        blocks.textblocks++;
+        if (n.attrs.locked) { blocks.locked++; add("locked:" + n.attrs.locked, "preserved", id, "paragraph with " + n.attrs.locked + ", read-only"); }
+        else {
+          blocks.editable++;
+          const inCell = info.parent !== null && t.info.get(info.parent)?.node.type.name === "table_cell";
+          add(inCell ? "tableCell" : n.type.name === "heading" ? "heading" : "paragraph", "editable", id);
+        }
+        n.forEach((c) => {
+          if (c.type.name === "opaque_inline") add("inline:" + c.attrs.kind, "preserved", id, "inline content kept in place; edits and proposals cannot cover it");
+          else if (c.type.name === "image") add("inline:image", "preserved", id, "inline content kept in place; edits and proposals cannot cover it");
+        });
+      }
+      const docx = this.source.docx;
+      for (const p of docx?.parts ?? []) add("part:" + p.kind, "preserved", null, "package part, written back byte for byte");
+      const rank = (r: Reg) => (r.status === "editable" ? 0 : /^locked:/.test(r.kind) ? 1 : /^opaque:/.test(r.kind) ? 2 : /^inline:/.test(r.kind) ? 3 : 4);
+      const regions = [...regs.values()].sort((x, y) => rank(x) - rank(y) || (x.kind < y.kind ? -1 : x.kind > y.kind ? 1 : 0));
+      const pending = s.proposals.filter((p) => p.status === "pending");
+      return {
+        tx, source: this.source.kind, blocks, regions,
+        revisions: { proposals: pending.length, revisionIds: pending.flatMap((p) => p.revisions), preserved: { ...(docx?.preserved ?? {}) } },
+        notes: { ...(docx?.notes ?? { footnotes: 0, endnotes: 0 }) },
+        comments: { ...(docx?.comments ?? { count: 0, anchors: 0 }) },
+      };
     });
   }
 
@@ -453,6 +499,8 @@ export class DocCore {
       if (args.mode !== "tracked" && args.mode !== "clean") refuse("InvalidRequest", "mode must be tracked or clean");
       const { tx, s } = this.stateAt(args.at);
       if (this.source.kind !== "docx") refuse("ExportUnsupported", "this document was not imported from DOCX", { reason: "noSource", blocks: [] });
+      const pr = this.source.docx!.preserved;
+      if (args.mode === "clean" && Object.keys(pr).length) refuse("ExportUnsupported", "the document holds tracked changes that are preserved, not editable (" + Object.keys(pr).join(", ") + "); a clean export would have to resolve them", { reason: "preservedRevisions", blocks: [...this.source.docx!.preservedBlocks] });
       const first = this.states[0];
       const contentSame = s.contentDigest === first.contentDigest && this.base === 0;
       const untouched = contentSame && (args.mode === "tracked" ? s.reviewDigest === first.reviewDigest : first.proposals.length === 0);

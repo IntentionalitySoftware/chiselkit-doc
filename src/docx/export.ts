@@ -15,6 +15,7 @@ export type ExportInput = { bytes: Uint8Array; source: DocxSource; base: Node; d
 
 const unsupported = (reason: string, blocks: string[], message: string): never => refuse("ExportUnsupported", message, { reason, blocks });
 const REVISION = new Set(["w:ins", "w:del"]);
+const ANNOTATIONS = ["w:commentRangeStart", "w:commentRangeEnd", "w:commentReference"];
 const CLIMB = new Set(["w:ins", "w:del", "w:moveFrom", "w:moveTo", "w:fldSimple", "w:sdtContent", "w:sdt"]);
 const RPR_ORDER = ["w:rStyle", "w:rFonts", "w:b", "w:bCs", "w:i", "w:iCs", "w:caps", "w:smallCaps", "w:strike", "w:dstrike", "w:outline", "w:shadow", "w:emboss", "w:imprint", "w:noProof", "w:snapToGrid", "w:vanish", "w:webHidden", "w:color", "w:spacing", "w:w", "w:kern", "w:position", "w:sz", "w:szCs", "w:highlight", "w:u", "w:effect", "w:bdr", "w:shd", "w:fitText", "w:vertAlign", "w:rtl", "w:cs", "w:em", "w:lang", "w:eastAsianLayout", "w:specVanish", "w:oMath"];
 const PH = "\uE000";
@@ -424,6 +425,8 @@ export async function exportDocx(inp: ExportInput): Promise<{ bytes: Uint8Array;
   const firstStart = items.length ? items[0].el.start : body.openEnd;
   container(top, "body", firstStart, items.map((x) => x.el), (k) => bodyIndex.get("p" + k) ?? -1, true);
   for (const it of items) if (!keep.has(it.el)) add(it.el.start, it.el.end, "", 1);
+  const annotated = srcEl.flatMap((el, i) => (!keep.has(el) && ANNOTATIONS.some((n) => findAll(el, n).length) ? [(baseBySrc.get(i)?.attrs.id as string) ?? ""] : []));
+  if (annotated.length) unsupported("annotation", annotated, "removing or joining away a paragraph that holds a comment anchor cannot be written to DOCX");
 
   ops.sort((x, y) => x.start - y.start || x.kind - y.kind || x.seq - y.seq);
   let outXml = "";
