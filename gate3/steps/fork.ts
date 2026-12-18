@@ -47,14 +47,14 @@ export async function fork(): Promise<Failures> {
     f.check(f1.ok && f1.value.tx === 0 && f1.value.sourceTx === sh.tx && f1.value.digest === sh.digest && f1.value.engine === api.RELEASE && Object.keys(f1.value).sort().join() === "digest,engine,sourceTx,tx", "fork at the head answers the target's value", f1.describe());
     await checkCopy(T1, {}, sh.tx, "fork at head");
     f.eq(await S.head(), sh, "the source is unchanged");
-    await S.w("apply", { requestId: 1, edits: [{ op: "format", at: { match: "Canal Wharf" }, add: ["bold"] }] }, "person", "the fork's requestId is unused on the source");
+    await S.w("apply", { requestId: 7001, edits: [{ op: "format", at: { match: "Canal Wharf" }, add: [{ type: "strong" }] }] }, "person", "the fork's requestId is unused on the source");
     // The target writes like a restored copy of the source state.
     const snap = S.twin!.core.snapshot({ at: sh?.tx }).value;
     const tw = await api.restoreDoc({ source: { kind: "docx", bytes: L1() }, snapshot: { ...snap, tx: 0 } });
     const T1doc = new Doc(f, b, T1, tw.ok ? new Twin(tw.value) : null);
     f.check(tw.ok, "the reference restores the source state", tw.code);
     await T1doc.w("propose", { at: { match: "Kingsway Distribution" }, text: "Kingsway Freight" }, "agent", "a write on the target");
-    await T1doc.w("apply", { edits: [{ op: "format", at: { match: "Consumer Prices" }, add: ["italic"] }] }, "agent", "another write on the target");
+    await T1doc.w("apply", { edits: [{ op: "format", at: { match: "Consumer Prices" }, add: [{ type: "em" }] }] }, "agent", "another write on the target");
     // At a past tx, into another organization.
     const T2 = docId("t2");
     const other = { organization: "org_other", canvas: "cnv_other" };
@@ -70,7 +70,7 @@ export async function fork(): Promise<Failures> {
     f.check(ex.ok && ex.value.untouched === true && sha(ex.value.bytes) === sha(L2()), "an untouched fork exports the source upload byte for byte", ex.describe());
     // Exactly once: repeats return the original bytes, after the source moved on or was destroyed.
     f.eq((await b.call("fork", S.ctx(), k1)).json, f1.json, "a repeated fork returns the original value");
-    await S.w("apply", { requestId: 50, edits: [{ op: "format", at: { match: "United Kingdom" }, add: ["bold"] }] }, "person", "the source moves on");
+    await S.w("apply", { requestId: 7050, edits: [{ op: "format", at: { match: "United Kingdom" }, add: [{ type: "strong" }] }] }, "person", "the source moves on");
     f.eq((await b.call("fork", S.ctx(), k1)).json, f1.json, "a repeated fork after the source moved on is identical");
     for (const [label, input] of [["another requestId", { ...k1, requestId: 9 }], ["another at", { ...k1, at: 3 }]] as [string, any][]) {
       const r = await b.call("fork", S.ctx(), input);

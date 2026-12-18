@@ -31,6 +31,7 @@ export class DocumentObject extends DurableObject {
       const digest = [...new Uint8Array(await crypto.subtle.digest("SHA-256", input.bytes))].map((b) => b.toString(16).padStart(2, "0")).join("");
       return { ok: true, value: { length: input.bytes.length, sha256: digest, bytes: input.bytes } };
     }
+    if (op === "hog") { const keep = []; for (let i = 0; i < input.mb; i++) keep.push(new Uint8Array(1048576).fill(i & 255)); return { ok: true, value: { held: keep.length } }; }
     if (op === "wait") { await new Promise((r) => setTimeout(r, input.ms)); return { ok: true, value: { waited: input.ms } }; }
     return { ok: false, code: "InvalidRequest", message: "stub: unknown op" };
   }
@@ -55,6 +56,7 @@ export class Docs extends WorkerEntrypoint {
   apply(ctx, input) { return this.#relay("apply", ctx, input); }
   open(ctx, input) { return this.#relay("open", ctx, input); }
   view(ctx, input) { return this.#relay("wait", ctx, input); }
+  describe(ctx, input) { return this.#relay("hog", ctx, input); }
 }
 
 export default { async fetch() { return new Response("not found", { status: 404 }); } };

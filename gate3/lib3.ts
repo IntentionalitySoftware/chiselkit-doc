@@ -93,7 +93,9 @@ export function coreCtx(who: string, tx: number) {
 
 // ---------------------------------------------------------------- staging and workerd
 
-export type StageOpts = { dist?: string; host?: unknown; compat?: { date: string; flags: string[] } };
+/** docMemoryMb: the Worker's isolate memory limit (workerd Worker.limits.memoryMb; default 128, Cloudflare's). */
+export type StageOpts = { dist?: string; host?: unknown; compat?: { date: string; flags: string[] }; docMemoryMb?: number };
+export const ISOLATE_MB = 128;
 
 export function wranglerOf(dist = DIST): any {
   try { return JSON.parse(readFileSync(dist + "wrangler.json", "utf8")); } catch { return {}; }
@@ -123,6 +125,7 @@ const config :W.Config = (
   services = [
     (name = "state", disk = (writable = true)),
     (name = "doc", worker = (
+      limits = (memoryMb = ${opts.docMemoryMb ?? ISOLATE_MB}),
       compatibilityDate = "${date}",
       compatibilityFlags = [${flags}],
       modules = [${mods("doc.mjs")}],
@@ -134,6 +137,7 @@ const config :W.Config = (
       compatibilityFlags = [${flags}],
       modules = [(name = "probe.mjs", esModule = embed "probe.mjs"), ${mods("doc.mjs")}])),
     (name = "caller", worker = (
+      limits = (memoryMb = 3584),
       compatibilityDate = "${CALLER_DATE}",
       modules = [(name = "caller.mjs", esModule = embed "caller.mjs")],
       bindings = [(name = "DOCS", service = (name = "doc", entrypoint = "Docs")),

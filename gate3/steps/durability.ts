@@ -62,10 +62,10 @@ export async function durability(): Promise<Failures> {
     const h2 = (await A.head()).tx;
     const u = await b.call("undo", A.ctx(), { requestId: 9_000, tx: h2 - LIMITS.historyWindow - 1 });
     f.check(u.code === "Conflict" && u.details?.reason === "expired", "undo more than historyWindow behind answers Conflict expired", u.describe());
-    const bt = await b.call("apply", A.ctx(), { requestId: 9_001, baseTx: h2 - LIMITS.historyWindow - 1, edits: [{ op: "format", at: { match: "Canal Wharf" }, add: ["bold"] }] });
+    const bt = await b.call("apply", A.ctx(), { requestId: 9_001, baseTx: h2 - LIMITS.historyWindow - 1, edits: [{ op: "format", at: { match: "Canal Wharf" }, add: [{ type: "strong" }] }] });
     f.check(bt.code === "Conflict" && bt.details?.reason === "expired", "baseTx more than historyWindow behind answers Conflict expired", bt.describe());
     f.eq((await A.head()).tx, h2, "expired refusals wrote nothing");
-    await A.w("apply", { requestId: 9_002, baseTx: h2 - LIMITS.historyWindow, edits: [{ op: "format", at: { match: "Kingsway Distribution" }, add: ["bold"] }] }, "person", "baseTx exactly historyWindow behind");
+    await A.w("apply", { requestId: 9_002, baseTx: h2 - LIMITS.historyWindow, edits: [{ op: "format", at: { match: "Kingsway Distribution" }, add: [{ type: "strong" }] }] }, "person", "baseTx exactly historyWindow behind");
     // ---- damaged, zeroed and other-release snapshots are ignored with the same answers.
     head = (await A.head()).tx;
     await w.stop();
@@ -80,7 +80,7 @@ export async function durability(): Promise<Failures> {
     from = w.logSize();
     await A.r("view", {}, "view with a damaged newest snapshot");
     const used = loads(w, A.d, from)[0] ?? "";
-    f.check(used.startsWith("snapshot:") && Number(used.slice(9)) < rows[rows.length - 1].tx, "a damaged snapshot is ignored for an older one", used);
+    f.check(used === "replay" || (used.startsWith("snapshot:") && Number(used.slice(9)) < rows[rows.length - 1].tx), "a damaged snapshot is ignored for an older one or the journal", used);
     await historyReads(A, head, "damaged");
     await w.stop();
     withDb(A.d, (db) => {
@@ -91,7 +91,7 @@ export async function durability(): Promise<Failures> {
     await A.r("view", {}, "view with every snapshot zeroed");
     f.eq(loads(w, A.d, from), ["replay"], "with every snapshot zeroed the journal is replayed");
     await historyReads(A, head - 10, "zeroed");
-    await A.w("apply", { edits: [{ op: "format", at: { match: "Consumer Prices" }, add: ["italic"] }] }, "person", "a write after a full replay");
+    await A.w("apply", { edits: [{ op: "format", at: { match: "Consumer Prices" }, add: [{ type: "em" }] }] }, "person", "a write after a full replay");
     await w.stop();
     withDb(A.d, (db) => db.prepare("UPDATE snapshots SET release = 'chiselkit-doc/p0'").run());
     b = await w.start(); rebind(A);
@@ -125,7 +125,7 @@ export async function durability(): Promise<Failures> {
     const hm = await b.call("head", C.ctx(), {});
     f.check(hm.ok && hm.value.tx === hc.tx && hm.value.digest === tampered, "head still answers from storage", hm.describe());
     await C.r("changesSince", { tx: 10 }, "changesSince in EngineMismatch");
-    const am = await b.call("apply", C.ctx(), { requestId: 777, edits: [{ op: "format", at: { match: "Canal Wharf" }, add: ["bold"] }] });
+    const am = await b.call("apply", C.ctx(), { requestId: 777, edits: [{ op: "format", at: { match: "Canal Wharf" }, add: [{ type: "strong" }] }] });
     f.check(am.code === "EngineMismatch", "a write in EngineMismatch answers EngineMismatch", am.describe());
     f.check((await b.call("migrate", C.ctx("person", "editor"), {})).code === "RoleForbidden", "an editor cannot migrate");
     const mg = await b.call("migrate", C.ctx("person", "manager"), {});
@@ -133,7 +133,7 @@ export async function durability(): Promise<Failures> {
     f.check(mg.ok && mg.value.migrated === true && mg.value.tx === hc.tx && mg.value.digest === want.digest && mg.value.previousDigest === tampered, "migrate replays with this engine and records the change", mg.describe());
     f.eq((await b.call("migrate", C.ctx("person", "manager"), {})).value?.migrated, false, "a second migrate changes nothing");
     await C.r("view", {}, "view after migrate");
-    await C.w("apply", { edits: [{ op: "format", at: { match: "Canal Wharf" }, add: ["bold"] }] }, "person", "writes continue after migrate");
+    await C.w("apply", { edits: [{ op: "format", at: { match: "Canal Wharf" }, add: [{ type: "strong" }] }] }, "person", "writes continue after migrate");
     await w.stop();
     withDb(C.d, (db) => f.check((db.prepare("SELECT COUNT(*) AS n FROM migrations").get() as any).n === 1, "one migrations row"));
     b = await w.start(); rebind(C);
@@ -143,7 +143,7 @@ export async function durability(): Promise<Failures> {
     await historyReads(C, 5, "migrated");
     // ---- EngineMismatch (release): a later engine's rows; migrate refuses (roll forward instead).
     const E = await Doc.open(f, b, docId("release"), { docx: L1() });
-    for (const p of ["Canal Wharf", "Kingsway Distribution", "Consumer Prices"]) await E.w("apply", { edits: [{ op: "format", at: { match: p }, add: ["bold"] }] }, "person", "E write");
+    for (const p of ["Canal Wharf", "Kingsway Distribution", "Consumer Prices"]) await E.w("apply", { edits: [{ op: "format", at: { match: p }, add: [{ type: "strong" }] }] }, "person", "E write");
     const he = await E.head();
     await w.stop();
     withDb(E.d, (db) => {

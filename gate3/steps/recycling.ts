@@ -15,7 +15,7 @@ export async function recycling(): Promise<Failures> {
     const docs: Record<string, Doc> = {};
     for (const [k, d] of Object.entries(ids)) docs[k] = await Doc.open(f, b, d, { docx: L1() });
     const by = docs.bystander;
-    await by.w("apply", { edits: [{ op: "format", at: { match: "Canal Wharf" }, add: ["bold"] }] }, "person", "bystander write");
+    await by.w("apply", { edits: [{ op: "format", at: { match: "Canal Wharf" }, add: [{ type: "strong" }] }] }, "person", "bystander write");
     const inputs: Record<string, [string, Record<string, unknown>]> = {
       core: ["apply", { requestId: 1, edits: [{ op: "replace", at: { match: "Kingsway Distribution" }, text: "Kingsway Logistics" }] }],
       overload: ["apply", { requestId: 1, edits: [{ op: "replace", at: { match: "Consumer Prices" }, text: "Retail Prices" }] }],
@@ -31,7 +31,7 @@ export async function recycling(): Promise<Failures> {
       f.eq((await doc.head()).tx, before, "a " + k + " fault committed nothing");
       // The bystander keeps answering from its own state without reloading.
       await by.r("view", {}, "bystander view after a " + k + " fault");
-      await by.w("apply", { edits: [{ op: "format", at: { match: k === "core" ? "Tom Ashworth" : k === "overload" ? "United Kingdom" : "Chief Operating" }, add: ["italic"] }] }, "person", "bystander write after a " + k + " fault");
+      await by.w("apply", { edits: [{ op: "format", at: { match: k === "core" ? "Tom Ashworth" : k === "overload" ? "United Kingdom" : "Chief Operating" }, add: [{ type: "em" }] }] }, "person", "bystander write after a " + k + " fault");
       f.eq(loads(w, by.d, from), [], "the bystander was not reloaded after a " + k + " fault");
       for (const [o, other] of Object.entries(docs)) if (o !== k && o !== "bystander") f.eq(loads(w, other.d, from), [], "document " + o + " was not reloaded after a " + k + " fault");
       // The faulted document reloads on its next call, then commits normally; the retry applies once.
@@ -40,7 +40,7 @@ export async function recycling(): Promise<Failures> {
       if (k !== "overload") f.check(loads(w, doc.d, from).length === 1, "the " + k + "-faulted document reloaded once", loads(w, doc.d, from));
       f.eq((await doc.head()).tx, before + 1, "the faulted write applied once");
       f.eq((await b.call(m, doc.ctx(), input)).json, again.json, "a further retry returns the receipt");
-      await doc.r("view", {}, "the faulted document's view");
+      await doc.r("proposals", {}, "the faulted document's proposals");
     }
     // A read fault twice in a row, then the read answers.
     const c = docs.core;

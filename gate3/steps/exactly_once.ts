@@ -3,7 +3,7 @@ import { writeFileSync } from "node:fs";
 import { Failures, OUT, Workerd, ctx, docId, stage, sleep, type Bridge } from "../lib3.ts";
 import { Doc, HOSTC, L1, dbOf, partsCount, maxPartBytes, waitFor } from "./common.ts";
 
-const fmt = (match: string, mark = "bold") => ({ edits: [{ op: "format", at: { match }, add: [mark] }] });
+const fmt = (match: string, mark = "strong") => ({ edits: [{ op: "format", at: { match }, add: [{ type: mark }] }] });
 
 export async function exactlyOnce(): Promise<Failures> {
   const f = new Failures();
@@ -24,7 +24,7 @@ export async function exactlyOnce(): Promise<Failures> {
     f.eq(await head(), t0 + 1, "six concurrent copies committed once");
     // Distinct keys concurrently: all commit.
     const phrases = ["Canal Wharf", "Kingsway Distribution", "Consumer Prices", "United Kingdom", "Hannah Brierley"];
-    const distinct = await b.batch(phrases.map((p, i) => ["apply", [ctx(d), { requestId: 10 + i, edits: [{ op: "format", at: { match: p }, add: ["italic"] }] }]] as [string, unknown[]]));
+    const distinct = await b.batch(phrases.map((p, i) => ["apply", [ctx(d), { requestId: 10 + i, edits: [{ op: "format", at: { match: p }, add: [{ type: "em" }] }] }]] as [string, unknown[]]));
     const okd = distinct.filter((r) => r.ok);
     f.eq(await head(), t0 + 1 + okd.length, "distinct concurrent keys each commit once");
     f.eq(new Set(okd.map((r) => r.value.tx)).size, okd.length, "distinct keys get distinct txs");
@@ -32,7 +32,7 @@ export async function exactlyOnce(): Promise<Failures> {
     // Re-sync the twin from the Worker's order (concurrent order is the object's).
     for (const r of okd.sort((x, y) => x.value.tx - y.value.tx)) {
       const i = distinct.indexOf(r);
-      doc.twin!.write("apply", { edits: [{ op: "format", at: { match: phrases[i] }, add: ["italic"] }] }, "person");
+      doc.twin!.write("apply", { edits: [{ op: "format", at: { match: phrases[i] }, add: [{ type: "em" }] }] }, "person");
     }
     doc.nextKey = 100;
     // A repeat after later writes, by another actor, answers byte-identically.
@@ -42,15 +42,15 @@ export async function exactlyOnce(): Promise<Failures> {
     f.eq(again.json, orig, "a repeat after later writes, by another actor, is byte-identical");
     // RequestMismatch: same key, other input or other method; nothing written.
     const h = await head();
-    for (const [m, input] of [["apply", { requestId: 1, ...fmt("Payment is due in", "italic") }], ["apply", { requestId: 1, ...fmt("Payment is due in"), baseTx: 0 }], ["propose", { requestId: 1, at: { match: "Payment is due in" }, text: "x" }], ["undo", { requestId: 1, tx: 1 }]] as [string, any][]) {
+    for (const [m, input] of [["apply", { requestId: 1, ...fmt("Payment is due in", "em") }], ["apply", { requestId: 1, ...fmt("Payment is due in"), baseTx: 0 }], ["propose", { requestId: 1, at: { match: "Payment is due in" }, text: "x" }], ["undo", { requestId: 1, tx: 1 }]] as [string, any][]) {
       const r = await b.call(m, ctx(d), input);
       f.check(r.code === "RequestMismatch", "key 1 reused by " + m + " with other input answers RequestMismatch", r.describe());
     }
     f.eq(await head(), h, "RequestMismatch wrote nothing");
     // Receipts come before baseTx, handles and proposal state.
-    const base = await doc.w("apply", { requestId: 200, baseTx: h, edits: [{ op: "format", at: { match: "Payment is due in" }, add: ["italic"] }] }, "person", "a write with baseTx");
+    const base = await doc.w("apply", { requestId: 200, baseTx: h, edits: [{ op: "format", at: { match: "Payment is due in" }, add: [{ type: "em" }] }] }, "person", "a write with baseTx");
     await doc.w("apply", { requestId: 201, edits: [{ op: "replace", at: { match: "Payment is due in" }, text: "Payment falls due in" }] }, "person", "a write that makes baseTx stale");
-    f.eq((await b.call("apply", ctx(d), { requestId: 200, baseTx: h, edits: [{ op: "format", at: { match: "Payment is due in" }, add: ["italic"] }] })).json, base.json, "a retry with a stale baseTx and vanished text returns the receipt");
+    f.eq((await b.call("apply", ctx(d), { requestId: 200, baseTx: h, edits: [{ op: "format", at: { match: "Payment is due in" }, add: [{ type: "em" }] }] })).json, base.json, "a retry with a stale baseTx and vanished text returns the receipt");
     const pr = await doc.w("propose", { requestId: 202, at: { match: "Payment falls due in" }, text: "Payment is due within" }, "agent", "a proposal");
     const acc = await doc.w("accept", { requestId: 203, proposal: pr.value?.proposal }, "person", "its acceptance");
     f.eq((await b.call("accept", ctx(d), { requestId: 203, proposal: pr.value?.proposal })).json, acc.json, "a retried accept of a now-closed proposal returns the receipt");
@@ -63,18 +63,18 @@ export async function exactlyOnce(): Promise<Failures> {
     // A refused write stores nothing; its key stays unused.
     const bad = await b.call("apply", ctx(d), { requestId: 300, edits: [{ op: "replace", at: { match: "no such words" }, text: "x" }] });
     f.check(bad.code === "NoMatch", "a refused write", bad.describe());
-    await doc.w("apply", { requestId: 300, ...fmt("Services Agreement", "bold") }, "person", "the refused key used again");
+    await doc.w("apply", { requestId: 300, ...fmt("Services Agreement", "strong") }, "person", "the refused key used again");
     // requestId range.
     for (const id of [0, -1, 1.5, "7", 9007199254740992, null]) {
-      const r = await b.call("apply", ctx(d), { requestId: id, ...fmt("Services Agreement", "italic") });
+      const r = await b.call("apply", ctx(d), { requestId: id, ...fmt("Services Agreement", "em") });
       f.check(r.code === "InvalidRequest", "requestId " + JSON.stringify(id) + " answers InvalidRequest", r.describe());
     }
-    const nokey = await b.call("apply", ctx(d), fmt("Services Agreement", "italic"));
+    const nokey = await b.call("apply", ctx(d), fmt("Services Agreement", "em"));
     f.check(nokey.code === "InvalidRequest", "a keyed write without requestId answers InvalidRequest", nokey.describe());
-    await doc.w("apply", { requestId: 9007199254740991, ...fmt("Services Agreement", "italic") }, "person", "requestId maxRequestId");
+    await doc.w("apply", { requestId: 9007199254740991, ...fmt("Services Agreement", "em") }, "person", "requestId maxRequestId");
     // Dropped and detached calls: the retry finds the committed result or applies once.
     for (const [op, key] of [["drop", 400], ["detach", 401]] as [string, number][]) {
-      const input = { requestId: key, edits: [{ op: "format", at: { match: "Additional Users" }, add: [op === "drop" ? "bold" : "underline"] }] };
+      const input = { requestId: key, edits: [{ op: "format", at: { match: "Additional Users" }, add: [{ type: op === "drop" ? "strong" : "underline" }] }] };
       const before = await head();
       if (op === "drop") await b.drop("apply", [ctx(d), input]); else await b.detach("apply", [ctx(d), input]);
       await sleep(150);
@@ -86,7 +86,7 @@ export async function exactlyOnce(): Promise<Failures> {
     // Kills: before the commit (lost), after the commit (kept), right after the reply (kept).
     for (const at of ["beforeCommit", "afterCommit"]) {
       const key = at === "beforeCommit" ? 500 : 501;
-      const input = { requestId: key, edits: [{ op: "format", at: { match: "Software Licence" }, add: [at === "beforeCommit" ? "bold" : "underline"] }] };
+      const input = { requestId: key, edits: [{ op: "format", at: { match: "Software Licence" }, add: [{ type: at === "beforeCommit" ? "strong" : "underline" }] }] };
       const before = await head();
       await w.stop();
       setHost({ ...HOSTC, faults: [{ document: d, method: "apply", at }] });

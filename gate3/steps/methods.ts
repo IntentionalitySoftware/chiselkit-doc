@@ -1,5 +1,5 @@
 // methods (p3 §4): every method over RPC equals the core in Node on the same inputs.
-import { Failures, ctx, docId, withWorkerd, sha, reference } from "../lib3.ts";
+import { Failures, Twin, ctx, docId, withWorkerd, sha, reference } from "../lib3.ts";
 import { resolveWithDocxkeun } from "../../gate/lib.ts";
 import { runWorkload } from "../workload.ts";
 import { Doc, HOSTC, L1, L2, driver, historyReads, exportsEqual, docxParagraphs, utf8 } from "./common.ts";
@@ -80,7 +80,8 @@ export async function methods(): Promise<Failures> {
     await mdoc.r("export", { format: "markdown", allowLossy: true }, "markdown export with a proposal");
     const bomId = docId("bom");
     const bom = await b.call("open", ctx(bomId), { format: "markdown", bytes: new Uint8Array([0xef, 0xbb, 0xbf, ...utf8(md)]) });
-    f.check(bom.ok && bom.value.digest === (await b.call("head", ctx(mdoc.d), {})).value?.digest, "a BOM-prefixed upload opens like the text without it", bom.describe());
+    const bomTwin = await Twin.open({ kind: "markdown", text: md }, "person", bomId);
+    f.check(bom.ok && bom.value.digest === bomTwin.core.head().value.digest, "a BOM-prefixed upload opens like the text without it", bom.describe());
     // ---- a blank create.
     const blank = await Doc.open(f, b, docId("blank"), { blank: true });
     const first = (await blank.r("view", {}, "blank view")).value?.blocks?.[0]?.id;

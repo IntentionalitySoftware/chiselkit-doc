@@ -21,7 +21,7 @@ export async function destroy(): Promise<Failures> {
     await doc.w("apply", { requestId: 1, edits: [{ op: "replace", at: { match: "Canal Wharf" }, text: MARK + "TEXT Wharf" }] }, "person", "marker text");
     await doc.w("propose", { requestId: 2, at: { match: "Kingsway Distribution" }, text: MARK + "PROPOSAL", reason: MARK + "REASON" }, "agent", "marker proposal");
     const label = { kind: "person", id: MARK + "ACTORID", label: MARK + "LABEL" };
-    await b.call("apply", ctx(d, "person", "editor", { actor: label }), { requestId: 3, edits: [{ op: "format", at: { match: "Consumer Prices" }, add: ["bold"] }] });
+    await b.call("apply", ctx(d, "person", "editor", { actor: label }), { requestId: 3, edits: [{ op: "format", at: { match: "Consumer Prices" }, add: [{ type: "strong" }] }] });
     // Tenancy and roles still hold on destroy.
     f.check((await b.call("destroy", ctx(d, "person", "editor", { organization: "org_other" }), {})).code === "TenantMismatch", "destroy from another tenant answers TenantMismatch");
     f.check((await b.call("destroy", ctx(d, "person", "viewer"), {})).code === "RoleForbidden", "a viewer's destroy answers RoleForbidden");
@@ -31,7 +31,7 @@ export async function destroy(): Promise<Failures> {
     for (const m of METHODS) {
       if (m === "destroy") continue;
       const input = m === "apply" ? { requestId: 1, edits: [{ op: "replace", at: { match: "Canal Wharf" }, text: MARK + "TEXT Wharf" }] } : m === "propose" ? { requestId: 2, at: { match: "Kingsway Distribution" }, text: MARK + "PROPOSAL", reason: MARK + "REASON" } : sampleInput(m);
-      const r = await b.call(m, ctx(d), input);
+      const r = await b.call(m, ctx(d, "person", m === "migrate" ? "manager" : "editor"), input);
       f.check(r.code === "Deleted", m + " on a destroyed document answers Deleted (keyed retries included)", r.describe());
     }
     f.check((await b.call("open", ctx(d), { format: "docx", bytes: upload })).code === "Deleted", "the original open does not recreate it");
@@ -49,12 +49,12 @@ export async function destroy(): Promise<Failures> {
     f.check((await b.call("create", ctx(ghost), {})).code === "Deleted", "and nothing creates it afterwards");
     f.check((await b.call("destroy", ctx(ghost, "person", "editor", { organization: "org_other" }), {})).code === "TenantMismatch", "its tombstone is pinned to the destroying tenant");
     const race = await Doc.open(f, b, docId("race"), { docx: L1() });
-    const rr = await b.batch([["apply", [ctx(race.d), { requestId: 1, edits: [{ op: "replace", at: { match: "Canal Wharf" }, text: MARK + "RACE" }] }]], ["destroy", [ctx(race.d), {}]], ["apply", [ctx(race.d), { requestId: 2, edits: [{ op: "format", at: { match: "Consumer Prices" }, add: ["bold"] }] }]]]);
+    const rr = await b.batch([["apply", [ctx(race.d), { requestId: 1, edits: [{ op: "replace", at: { match: "Canal Wharf" }, text: MARK + "RACE" }] }]], ["destroy", [ctx(race.d), {}]], ["apply", [ctx(race.d), { requestId: 2, edits: [{ op: "format", at: { match: "Consumer Prices" }, add: [{ type: "strong" }] }] }]]]);
     f.check(rr[1].ok && [rr[0], rr[2]].every((r) => r.ok || r.code === "Deleted"), "writes racing a destroy commit first or answer Deleted", rr.map((r) => r.describe()));
     f.check((await b.call("view", ctx(race.d), {})).code === "Deleted", "after the race the document is deleted");
     // Destroy of a document in EngineMismatch.
     const mm = await Doc.open(f, b, docId("mismatch"), { docx: L1() });
-    await mm.w("apply", { edits: [{ op: "format", at: { match: "Canal Wharf" }, add: ["bold"] }] }, "person", "mismatch write");
+    await mm.w("apply", { edits: [{ op: "format", at: { match: "Canal Wharf" }, add: [{ type: "strong" }] }] }, "person", "mismatch write");
     await w.stop();
     { const db = dbOf(dir, mm.d); if (f.check(db, "found the mismatch document")) { kvSet(db!, "identity", { ...kvGet(db!, "identity"), digest: "f".repeat(64) }); db!.close(); } }
     b = await w.start();

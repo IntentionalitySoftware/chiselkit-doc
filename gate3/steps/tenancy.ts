@@ -51,7 +51,7 @@ export async function tenancy(): Promise<Failures> {
     // Freshness against the Worker's clock (HOST's clock is for tx times only).
     for (const [label, off, want] of [["25 s old", -25_000, null], ["35 s old", -35_000, "stale"], ["an hour old", -3_600_000, "stale"], ["3 s ahead", 3_000, null], ["8 s ahead", 8_000, "future"], ["a day ahead", 86_400_000, "future"]] as [string, number, string | null][]) {
       for (const m of ["head", "view", "apply"]) {
-        const r = await b.call(m, ctx(d, "person", "editor", { issuedAt: { $now: off } }), m === "apply" ? { requestId: 700 + Math.abs(off % 97), edits: [{ op: "format", at: { match: "no such words anywhere" }, add: ["bold"] }] } : {});
+        const r = await b.call(m, ctx(d, "person", "editor", { issuedAt: { $now: off } }), m === "apply" ? { requestId: 700 + Math.abs(off % 97), edits: [{ op: "format", at: { match: "no such words anywhere" }, add: [{ type: "strong" }] }] } : {});
         if (want) f.check(r.code === "InvalidContext" && r.details?.reason === want, m + " with issuedAt " + label + " answers " + want, r.describe());
         else f.check(r.code !== "InvalidContext", m + " with issuedAt " + label + " is fresh", r.describe());
       }
@@ -66,9 +66,9 @@ export async function tenancy(): Promise<Failures> {
       }
     }
     // Viewer writes, also a keyed retry of a committed request.
-    const done = await doc.w("apply", { requestId: 5, edits: [{ op: "format", at: { match: "Payment is due" }, add: ["italic"] }] }, "person", "editor apply");
+    const done = await doc.w("apply", { requestId: 5, edits: [{ op: "format", at: { match: "Payment is due" }, add: [{ type: "em" }] }] }, "person", "editor apply");
     for (const m of WRITES) {
-      const r = await b.call(m, ctx(d, "person", "viewer"), m === "apply" ? { requestId: 5, edits: [{ op: "format", at: { match: "Payment is due" }, add: ["italic"] }] } : sampleInput(m));
+      const r = await b.call(m, ctx(d, "person", "viewer"), m === "apply" ? { requestId: 5, edits: [{ op: "format", at: { match: "Payment is due" }, add: [{ type: "em" }] }] } : sampleInput(m));
       f.check(r.code === "RoleForbidden", "a viewer's " + m + " answers RoleForbidden", r.describe());
     }
     f.check(done.ok, "an editor's write commits", done.describe());
@@ -93,7 +93,7 @@ export async function tenancy(): Promise<Failures> {
     const pr = (await b.call("proposals", ctx(d), { status: "pending" })).value?.proposals ?? [];
     const mine = pr.find((p: any) => p.actor?.id === ACTORS.agent.id);
     f.eq(mine && { actor: mine.actor, author: mine.author, createdAt: mine.createdAt }, { actor: { id: ACTORS.agent.id, kind: "agent", name: ACTORS.agent.label }, author: ACTORS.agent.label, createdAt: new Date(HOSTC.clock.start + (h1.tx + 2) * HOSTC.clock.step).toISOString().replace(/\.\d{3}Z$/, "Z") }, "the agent's proposal carries the mapped actor and HOST clock");
-    const g = await doc.w("apply", { edits: [{ op: "format", at: { block: mine?.block, from: 0, to: 7, expect: "Payment" }, add: ["bold"] }] }, "grant", "a grant's write");
+    const g = await doc.w("apply", { edits: [{ op: "format", at: { block: mine?.block, from: 0, to: 7, expect: "Payment" }, add: [{ type: "strong" }] }] }, "grant", "a grant's write");
     void g;
     const le = (await b.call("lastEdited", ctx(d), { block: mine?.block ?? "b" })).value;
     f.check(le && le.actor?.kind === "person" && le.actor?.id === ACTORS.grant.id, "a grant actor is recorded as a person", le);

@@ -60,6 +60,13 @@ export async function controls(): Promise<Failures> {
     f.check(h.ok && h.value.tx === 0, "after SIGKILL at the marker only the earlier write is there", h.describe());
     await w.stop();
   }
+  // The isolate memory limit bites: the stub holds 40 MiB within a 64 MiB isolate, not 200 MiB.
+  await withWorkerd("controls-memory", { dist: STUB, host: { stub: "good" }, docMemoryMb: 64 }, async (b) => {
+    const small = await b.call("describe", ctx(docId("mem")), { mb: 40 });
+    f.check(small.ok && small.value.held === 40, "40 MiB fits a 64 MiB isolate", small.describe());
+    const big = await b.call("describe", ctx(docId("mem")), { mb: 200 });
+    f.check(!big.ok, "200 MiB does not fit a 64 MiB isolate (the call fails)", big.describe());
+  });
   // Detectors bite on the stub's bad modes.
   for (const bad of ["reject", "untyped"]) {
     await withWorkerd("controls-" + bad, { dist: STUB, host: { stub: bad } }, async (b) => {

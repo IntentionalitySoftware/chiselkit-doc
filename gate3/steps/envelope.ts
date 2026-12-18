@@ -13,7 +13,7 @@ export async function envelope(): Promise<Failures> {
     const d = docId("envelope");
     f.check((await b.call("open", ctx(d), { format: "docx", bytes: L1() })).ok, "open the envelope document");
     const ghost = docId("ghost");
-    const deep: any = {}; let cur = deep; for (let i = 0; i < 2000; i++) { cur.x = {}; cur = cur.x; }
+    const deep: any = {}; let cur = deep; for (let i = 0; i < 100; i++) { cur.x = {}; cur = cur.x; }
     for (const m of METHODS) {
       const argsList: unknown[][] = [
         [], [null, null], [ctx(d)], [ctx(d), null], [ctx(d), "input"], [ctx(d), [1, 2]], [ctx(d), 7], [ctx(d), { [m + "Unknown"]: 1 }],

@@ -7,7 +7,9 @@ import { padDocx, plainDocx, blocksMarkdown } from "../construct/sized.ts";
 import { Doc, HOSTC, L1, L2, driver, utf8 } from "./common.ts";
 
 const MiB = 1024 * 1024;
-const TARGET = { writeP95Ms: 100, coldReadMedianMs: 1000, bundleGzipBytes: 3 * MiB, peakAboveIdleBytes: 96 * MiB };
+const TARGET = { writeP95Ms: 100, coldReadMedianMs: 1000, bundleGzipBytes: 3 * MiB, isolateMemoryMb: 96 };
+/** The Worker's isolate ran out of its memory limit (workerd terminates it; p3 §12). */
+const terminated = (w: Workerd) => w.logText().split("\n").filter((l) => /Terminating Worker isolate/.test(l) && /= doc;/.test(l));
 const pct = (xs: number[], p: number) => { const s = [...xs].sort((a, b) => a - b); return s.length ? s[Math.min(s.length - 1, Math.ceil((p / 100) * s.length) - 1)] : NaN; };
 const median = (xs: number[]) => pct(xs, 50);
 
@@ -20,7 +22,7 @@ async function boot(w: Workerd): Promise<{ b: Bridge; idleKiB: number }> {
 }
 
 async function workload(f: Failures, name: string, bytes: Uint8Array): Promise<Record<string, unknown>> {
-  const dir = stage(OUT + "measure-" + name + "/", { host: HOSTC });
+  const dir = stage(OUT + "measure-" + name + "/", { host: HOSTC, docMemoryMb: TARGET.isolateMemoryMb });
   const w = new Workerd(dir);
   let { b, idleKiB } = await boot(w);
   const out: Record<string, unknown> = { fixture: name, uploadBytes: bytes.length };
@@ -55,16 +57,16 @@ async function workload(f: Failures, name: string, bytes: Uint8Array): Promise<R
       peakKiB = Math.max(peakKiB, s.stop() - idleKiB);
     }
     out.coldReadMs = cold; out.coldReadMedianMs = median(cold);
-    out.peakAboveIdleMiB = +(peakKiB / 1024).toFixed(1);
+    out.processPeakAboveIdleMiB = +(peakKiB / 1024).toFixed(1);
     f.check((out.writeP95Ms as number) <= TARGET.writeP95Ms, name + ": warm write p95 " + out.writeP95Ms + " ms ≤ " + TARGET.writeP95Ms + " ms");
     f.check((out.coldReadMedianMs as number) <= TARGET.coldReadMedianMs, name + ": cold first read median " + out.coldReadMedianMs + " ms ≤ " + TARGET.coldReadMedianMs + " ms", cold);
-    f.check(peakKiB * 1024 <= TARGET.peakAboveIdleBytes, name + ": peak " + out.peakAboveIdleMiB + " MiB above idle ≤ 96 MiB");
+    f.eq(terminated(w), [], name + ": the workload, both exports and the cold reopens ran within a " + TARGET.isolateMemoryMb + " MiB isolate");
   } finally { await w.stop(); }
   return out;
 }
 
 async function limits(f: Failures): Promise<Record<string, unknown>> {
-  const dir = stage(OUT + "measure-limits/", { host: HOSTC });
+  const dir = stage(OUT + "measure-limits/", { host: HOSTC, docMemoryMb: TARGET.isolateMemoryMb });
   const w = new Workerd(dir);
   let { b, idleKiB } = await boot(w);
   const out: Record<string, unknown> = {};
@@ -92,8 +94,8 @@ async function limits(f: Failures): Promise<Record<string, unknown>> {
     f.check(cr.ok, "and cold-opens", cr.describe());
     out.maxImportColdMs = cr.ms;
     peak = Math.max(peak, s.stop() - idleKiB);
-    out.maxImportPeakMiB = +(peak / 1024).toFixed(1);
-    f.check(peak * 1024 <= TARGET.peakAboveIdleBytes, "the maxImportBytes document stays within the peak bound (" + out.maxImportPeakMiB + " MiB)");
+    out.maxImportProcessPeakMiB = +(peak / 1024).toFixed(1);
+    f.eq(terminated(w), [], "the maxImportBytes document ran within a " + TARGET.isolateMemoryMb + " MiB isolate");
     await alive("the maxImportBytes document");
     refused(await b.call("open", ctx(docId("over")), { format: "docx", bytes: padDocx(L1(), LIMITS.maxImportBytes + 1) }), "ImportTooLarge", "maxImportBytes", "one byte more");
     refused(await b.call("open", ctx(docId("expanded")), { format: "docx", bytes: plainDocx(3, (i) => "p" + i, { "customXml/zeros.bin": new Uint8Array(LIMITS.maxImportExpandedBytes + 1) }) }), "ImportTooLarge", "maxImportExpandedBytes", "a DOCX that expands past maxImportExpandedBytes");
@@ -126,8 +128,8 @@ async function limits(f: Failures): Promise<Record<string, unknown>> {
     f.check(cb.ok, "and cold-opens", cb.describe());
     out.maxBlocksColdMs = cb.ms;
     peak = Math.max(peak, s.stop() - idleKiB);
-    out.maxBlocksPeakMiB = +(peak / 1024).toFixed(1);
-    f.check(peak * 1024 <= TARGET.peakAboveIdleBytes, "the maxBlocks document stays within the peak bound (" + out.maxBlocksPeakMiB + " MiB)");
+    out.maxBlocksProcessPeakMiB = +(peak / 1024).toFixed(1);
+    f.eq(terminated(w), [], "the maxBlocks document ran within a " + TARGET.isolateMemoryMb + " MiB isolate");
     refused(await b.call("open", ctx(docId("blocks-over")), { format: "markdown", bytes: utf8(blocksMarkdown(LIMITS.maxBlocks + 1)) }), "ImportTooLarge", "maxBlocks", "one block more");
     refused(await b.call("open", ctx(docId("docx-blocks-over")), { format: "docx", bytes: plainDocx(LIMITS.maxBlocks + 1, (i) => "Line " + i) }), "ImportTooLarge", "maxBlocks", "a DOCX of one block more");
     await alive("the block refusals");
@@ -135,10 +137,11 @@ async function limits(f: Failures): Promise<Record<string, unknown>> {
     const req = await b.call("apply", ctx(small), { requestId: 50, edits: Array.from({ length: 11 }, () => ({ op: "replace", at: { match: "Canal Wharf" }, text: "w".repeat(99_000) })) });
     refused(req, "RequestTooLarge", "maxRequestBytes", "an input over maxRequestBytes");
     const q = docId("quotes");
-    f.check((await b.call("open", ctx(q), { format: "docx", bytes: plainDocx(2400, () => '"'.repeat(6000)) })).ok, "a document whose view is over maxResultBytes opens");
+    f.check((await b.call("open", ctx(q), { format: "docx", bytes: plainDocx(2400, (i) => "Line " + i + " " + '"'.repeat(6000)) })).ok, "a document whose view is over maxResultBytes opens");
     refused(await b.call("view", ctx(q), {}), "ResultTooLarge", "maxResultBytes", "a view over maxResultBytes");
-    f.check((await b.call("read", ctx(q), { from: (await b.call("find", ctx(q), { text: '""""', limit: 1 })).value?.matches?.[0]?.block, count: 10 })).ok, "a smaller read of it answers");
+    f.check((await b.call("read", ctx(q), { from: (await b.call("find", ctx(q), { text: "Line 7 ", limit: 1 })).value?.matches?.[0]?.block, count: 10 })).ok, "a smaller read of it answers");
     await alive("ResultTooLarge");
+    out.isolateTerminations = terminated(w).length;
   } finally { await w.stop(); }
   return out;
 }
