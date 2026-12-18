@@ -13,5 +13,5 @@
     "skipLibCheck": true,
     "noImplicitAny": false
   },
-  "include": ["src", "gate", "gate2", "gate2b", "scripts"]
+  "include": ["src", "gate", "gate2", "gate2b", "gate3", "scripts"]
 }

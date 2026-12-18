@@ -5,3 +5,6 @@ gate/workerd/out/
 gate2/out/
 gate2/tools/
 gate2b/out/
+gate3/out/
+worker/dist/
+__pycache__/

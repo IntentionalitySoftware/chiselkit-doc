@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# P1 gate + P2 gate: typecheck, both gates in Node and Bun, workerd smoke (report only).
+# P1 gate + P2 gate: typecheck, both gates in Node and Bun, workerd smoke (report only), then the P3 gate.
 # Runs one test process at a time.
 set -u
 cd "$(dirname "$0")/.."
@@ -30,6 +30,10 @@ node_modules/.bin/bun gate2b/run.ts --skip=V2 --json=gate2b/out/bun.json || stat
 echo
 echo "== workerd smoke (check and report only; never fails the gate)"
 if [ -f scripts/workerd-smoke.ts ]; then node scripts/workerd-smoke.ts || echo "workerd smoke: FAILED (report only)"; else echo "workerd smoke: not built"; fi
+echo
+echo "== P3 gate (local workerd; docs/contracts/p3.md §15)"
+mkdir -p gate3/out
+node gate3/run.ts --json=gate3/out/node.json || status=1
 echo
 [ $status -eq 0 ] && echo "GATE PASSED" || echo "GATE FAILED"
 exit $status
