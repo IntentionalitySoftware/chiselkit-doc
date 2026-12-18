@@ -579,7 +579,8 @@ export class DocCore {
   // ---- writes -------------------------------------------------------------------------------
   private draft() {
     const ids = this.idSource();
-    return { d: new Draft(this.cur.doc, ids), ids };
+    const marks = new Set(this.source.docx?.trackedMarks ?? []);
+    return { d: new Draft(this.cur.doc, ids, marks.size ? (n) => n.attrs.src !== null && n.attrs.src !== undefined && marks.has(n.attrs.src) : undefined), ids };
   }
 
   private runEdits(d: Draft, edits: Edit[], resolved: (Range | null)[], restoreDiff = diffLocal) {

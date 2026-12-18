@@ -13,7 +13,7 @@ export type PItem =
   | { kind: "break"; ref: CharRef }
   | { kind: "leaf"; type: "image" | "opaque_inline"; attrs: Record<string, unknown> };
 export type PRevision = { kind: "insert" | "delete"; id: string; author: string; date: string; from: number; to: number; text: string };
-export type PRead = { items: PItem[]; text: string; refs: (CharRef | null)[]; leaves: Map<number, El[]>; revisions: PRevision[]; locked: string | null };
+export type PRead = { items: PItem[]; text: string; refs: (CharRef | null)[]; leaves: Map<number, El[]>; revisions: PRevision[]; locked: string | null; mark: "insert" | "delete" | null };
 export type Rels = Map<string, { target: string; external: boolean }>;
 
 const on = (el: El | undefined) => !!el && !["0", "false", "off"].includes(el.attrs["w:val"] ?? "true");
@@ -53,7 +53,8 @@ export function readParagraph(p: El, rels: Rels): PRead {
 
   const pPr = child(p, "w:pPr");
   const markRPr = child(pPr, "w:rPr");
-  if (child(markRPr, "w:ins") || child(markRPr, "w:del") || child(markRPr, "w:moveFrom") || child(markRPr, "w:moveTo")) lock("paragraphMarkRevision");
+  if (child(markRPr, "w:moveFrom") || child(markRPr, "w:moveTo")) lock("moveRevision");
+  const mark = child(markRPr, "w:ins") ? "insert" : child(markRPr, "w:del") ? "delete" : null;
   if (child(pPr, "w:pPrChange")) lock("formatRevision");
 
   const pushText = (s: string, marks: readonly Mark[], nd: El, rev: RevRef | null, base = 0) => {
@@ -227,7 +228,7 @@ export function readParagraph(p: El, rels: Rels): PRead {
   };
   visit(p, null, null);
   if (field) lock("openField");
-  return { items, text, refs, leaves, revisions, locked };
+  return { items, text, refs, leaves, revisions, locked, mark };
 }
 
 export function inlineNodesOf(r: PRead): Node[] {
