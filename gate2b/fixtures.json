@@ -1,0 +1,30 @@
+{
+ "about": "Phase 2b fixtures (CHIS-180): realistic agent edits inside paragraphs whose paragraph mark carries another reviewer's tracked insertion or deletion (w:ins/w:del in w:pPr/w:rPr), on the frozen gate2 corpus. 'direct' is applied with apply(), 'propose' with propose() (old, new, reason). 'mark' names the Word ID of that paragraph's mark revision, which Doc must keep byte for byte and which is then accepted and rejected on Doc's export by the independent resolver. 'second' runs after export -> re-import. Each literal must occur once in the accepted text (or 'nth' picks the occurrence) and lie in a paragraph with a tracked mark.",
+ "files": {
+  "K4": {
+   "direct": ["$18,000", "$20,000"],
+   "propose": ["two equal instalments", "three equal instalments", "Client asked for three payments"],
+   "mark": "303",
+   "second": { "direct": ["$20,000", "$20,000 (excluding VAT)"], "propose": ["The fee is a fixed", "The fee is a fixed total", "Clarity"] }
+  },
+  "U02": {
+   "direct": ["Add about 10 mL of orthophosphoric acid", "Add 10 mL of orthophosphoric acid"],
+   "propose": ["into a 100 mL volumetric flask", "into a 100 mL amber volumetric flask", "Protect from light"],
+   "mark": "246",
+   "second": { "direct": ["Reference Chromatograms:", "Reference chromatograms:"], "propose": ["Make up to the volume with water.", "Make up to the volume with purified water.", "Specify the water grade"] },
+   "nth": { "second.direct": 0 }
+  },
+  "U06": {
+   "direct": ["يجب أن يفي بمتطلبات", "يجب أن يستوفي متطلبات"],
+   "propose": ["المعايير والممارسات الموصى بها", "القواعد والممارسات الموصى بها", "Terminology"],
+   "mark": "159",
+   "second": { "direct": ["المقترح تشغيلها في نطاق الترددات", "المزمع تشغيلها في نطاق الترددات"], "propose": ["وأنظمة الطيران", "وأنظمة الطيران المدني", "Precision"] }
+  },
+  "U14": {
+   "direct": ["Word 15 has a bunch of improvements", "Word 15 has many improvements"],
+   "propose": ["you now have the ability to reply to comments", "you can now reply to comments", "Shorter"],
+   "mark": "0",
+   "second": { "direct": ["To try it out you can install", "To try it, install"], "propose": ["just make sure your User Name", "make sure your User Name", "Plainer"] }
+  }
+ }
+}
