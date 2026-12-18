@@ -78,7 +78,7 @@ recorded when they are decided, never to make a failing gate case pass.
   P2 dry run showed U10's clean export still holding a `w:del`.
 * **Ruling (p2 §3.8):** refused as `ExportUnsupported` `preservedRevisions` with the
   blocks involved, including when nothing was edited. Tracked export is unchanged.
-* **Impact:** 12 of 25 corpus files cannot be exported clean until their preserved
+* **Impact:** 11 of 25 corpus files cannot be exported clean until their preserved
   revisions are resolved in Word. Resolving them in Doc would need tracked moves and
   formatting, which are out of P2 scope.
 * **Owner:** CHIS-180.
@@ -98,7 +98,7 @@ recorded when they are decided, never to make a failing gate case pass.
 
 * **Area:** `RELEASE` in `src/limits.ts`, recorded in every log entry and snapshot.
 * **Reason:** the locked P1 gate pins it, and replay keeps each entry's recorded release.
-  P2 adds `capabilities()` and two refusals; replaying a P1 log gives the same digests
-  except where a P1 export would now be refused.
+  P2 adds `capabilities()` and two export refusals; exports are not log entries, so
+  P1 logs replay to the same digests.
 * **Ruling:** unchanged in P2; a release bump belongs with a host that stores logs.
 * **Owner:** CHIS-180.
