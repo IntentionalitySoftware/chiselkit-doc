@@ -1,0 +1,19 @@
+{
+  "name": "chiselkit-doc",
+  "main": "doc.mjs",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "observability": { "enabled": true, "head_sampling_rate": 0.05, "logs": { "head_sampling_rate": 0.05 } },
+  "durable_objects": { "bindings": [{ "name": "DOCUMENTS", "class_name": "DocumentObject" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["DocumentObject"] }],
+  "env": {
+    "staging": {
+      "name": "chiselkit-staging-doc",
+      "workers_dev": false,
+      "preview_urls": false,
+      "observability": { "enabled": true, "head_sampling_rate": 0.1, "logs": { "head_sampling_rate": 0.1 } },
+      "durable_objects": { "bindings": [{ "name": "DOCUMENTS", "class_name": "DocumentObject" }] }
+    }
+  }
+}
