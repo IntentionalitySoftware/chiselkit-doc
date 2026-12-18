@@ -1,4 +1,4 @@
-# Deviation register (P1)
+# Deviation register (P1, P2)
 
 Each entry: fixture or area, expected, actual, user impact, ruling, owner. Entries are
 recorded when they are decided, never to make a failing gate case pass.
@@ -67,4 +67,38 @@ recorded when they are decided, never to make a failing gate case pass.
   heading stays). Related DOCX rule: a new heading in a document whose headings are all
   inferred exports only when its text is bold (it then takes the clause numbering);
   otherwise `ExportUnsupported` reason `blockType`.
+* **Owner:** CHIS-180.
+
+## D-05 · clean export of a file with preserved revisions is refused (P2)
+
+* **Area:** `exportDocx({ mode: "clean" })` of an imported DOCX.
+* **P1 behaviour:** p1 §9 promised "accepted content only, no revisions", but revisions
+  the core preserves rather than imports as proposals (paragraph marks, moves, formatting,
+  revisions around notes or fields, table revisions) were written through unchanged. The
+  P2 dry run showed U10's clean export still holding a `w:del`.
+* **Ruling (p2 §3.8):** refused as `ExportUnsupported` `preservedRevisions` with the
+  blocks involved, including when nothing was edited. Tracked export is unchanged.
+* **Impact:** 12 of 25 corpus files cannot be exported clean until their preserved
+  revisions are resolved in Word. Resolving them in Doc would need tracked moves and
+  formatting, which are out of P2 scope.
+* **Owner:** CHIS-180.
+
+## D-06 · removing a paragraph that holds a comment anchor is refused at export (P2)
+
+* **Area:** `removeBlock` / `joinBlocks` on DOCX paragraphs with comment anchors.
+* **P1 behaviour:** comment range marks and references are not modelled; removing such a
+  paragraph exported without them, leaving the comment unanchored (P2 dry run, case R2).
+  Joining failed late with `ExportMismatch` (R1).
+* **Ruling (p2 §3.9):** export refuses with `ExportUnsupported` `annotation` and the
+  blocks. Editing text inside commented paragraphs, splitting them and inserting around
+  them are unchanged.
+* **Owner:** CHIS-180.
+
+## D-07 · the release label stays `chiselkit-doc/p1`
+
+* **Area:** `RELEASE` in `src/limits.ts`, recorded in every log entry and snapshot.
+* **Reason:** the locked P1 gate pins it, and replay keeps each entry's recorded release.
+  P2 adds `capabilities()` and two refusals; replaying a P1 log gives the same digests
+  except where a P1 export would now be refused.
+* **Ruling:** unchanged in P2; a release bump belongs with a host that stores logs.
 * **Owner:** CHIS-180.
