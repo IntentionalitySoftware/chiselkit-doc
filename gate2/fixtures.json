@@ -1,0 +1,667 @@
+{
+ "about": "Hand-authored realistic agent edits per corpus file (CHIS-180, Phase 2). Each edit names a literal that must occur exactly once in the document's accepted text. 'direct' is applied with apply(); 'propose' with propose(); 'second' runs after export -> reimport (second-save loop). 'decide' names imported Word revision IDs to accept or reject. 'structure' adds one paragraph after the paragraph holding 'after'. Optional nth.{direct,propose,second.direct,second.propose} picks the 0-based occurrence (document order of the accepted text) when a literal repeats; the target paragraph must hold the literal exactly once.",
+ "files": {
+  "K1": {
+   "direct": [
+    "Linden Studio LLC",
+    "Linden Studio Inc."
+   ],
+   "propose": [
+    "sixty days'",
+    "ninety days'",
+    "Align the notice period with clause 2"
+   ],
+   "second": {
+    "direct": [
+     "five years",
+     "three years"
+    ],
+    "propose": [
+     "once per year",
+     "once per contract year",
+     "Clarify the anniversary"
+    ]
+   },
+   "decide": [
+    {
+     "ids": [
+      "101",
+      "102"
+     ],
+     "decision": "accept"
+    },
+    {
+     "ids": [
+      "103"
+     ],
+     "decision": "reject"
+    }
+   ],
+   "structure": {
+    "after": "These obligations survive termination",
+    "text": "Confidential information does not include information that is already public."
+   }
+  },
+  "K2": {
+   "direct": [
+    "two years",
+    "three years"
+   ],
+   "propose": [
+    "State of Oregon",
+    "State of Washington",
+    "Recipient is based in Seattle"
+   ],
+   "second": {
+    "direct": [
+     "reasonable care",
+     "at least reasonable care"
+    ],
+    "propose": [
+     "18 Pier Road",
+     "18 Pier Road, Suite 400",
+     "Updated address"
+    ]
+   },
+   "decide": [
+    {
+     "ids": [
+      "201",
+      "202"
+     ],
+     "decision": "reject"
+    }
+   ]
+  },
+  "K3": {
+   "direct": [
+    "lowest level this year",
+    "lowest level since 2024"
+   ],
+   "propose": [
+    "two contracts ended in July",
+    "two contracts ended in July and were not renewed",
+    "Add context"
+   ],
+   "second": {
+    "direct": [
+     "Operating costs stayed flat.",
+     "Operating costs fell 1%."
+    ],
+    "propose": [
+     "Review pricing for small accounts",
+     "Review pricing for accounts under $10k",
+     "Be specific"
+    ]
+   },
+   "structure": {
+    "after": "Customer churn fell",
+    "text": "Net promoter score rose to 41."
+   }
+  },
+  "K4": {
+   "direct": [
+    "thirty days",
+    "fourteen days"
+   ],
+   "propose": [
+    "billing process",
+    "billing and collections process",
+    "Scope covers collections"
+   ],
+   "second": {
+    "direct": [
+     "Pre-approved travel",
+     "Pre-approved travel and lodging"
+    ],
+    "propose": [
+     "second on delivery",
+     "second on acceptance",
+     "Tie to acceptance"
+    ]
+   },
+   "decide": [
+    {
+     "ids": [
+      "301",
+      "302"
+     ],
+     "decision": "accept"
+    }
+   ]
+  },
+  "K5": {
+   "direct": [
+    "Friday 17:00",
+    "Thursday 17:00"
+   ],
+   "propose": [
+    "Room 4B",
+    "Room 5A",
+    "Room 4B is being refurbished"
+   ],
+   "second": {
+    "direct": [
+     "risk register",
+     "risk and issue register"
+    ],
+    "propose": [
+     "new travel policy",
+     "updated travel policy",
+     "Policy was revised"
+    ]
+   }
+  },
+  "K6": {
+   "direct": [
+    "$250,000",
+    "$300,000"
+   ],
+   "propose": [
+    "30 November 2026",
+    "15 December 2026",
+    "Allow more time"
+   ],
+   "second": {
+    "direct": [
+     "one copy",
+     "both copies"
+    ],
+    "propose": [
+     "Morgan Lee",
+     "Morgan Lee, Director",
+     "Add title"
+    ]
+   }
+  },
+  "U01": {
+   "direct": [
+    "Save time in Word with new buttons",
+    "Save time in Word with the new buttons"
+   ],
+   "propose": [
+    "Reading is easier, too, in the new Reading view",
+    "Reading is easier in the new Reading view",
+    "Tighten wording"
+   ],
+   "second": {
+    "direct": [
+     "Themes and styles also help keep your document coordinated",
+     "Themes and styles help keep your document consistent"
+    ],
+    "propose": [
+     "When you work on a table",
+     "When you edit a table",
+     "Plainer verb"
+    ]
+   },
+   "decide": [
+    {
+     "ids": [
+      "1"
+     ],
+     "decision": "accept"
+    }
+   ],
+   "nth": {
+    "direct": 1,
+    "second.direct": 1
+   }
+  },
+  "U02": {
+   "direct": [
+    "Report the results on the basis of % area average",
+    "Report the results as the % area average"
+   ],
+   "propose": [
+    "Standard stock solution preparation:",
+    "Standard stock solution preparation (fresh daily):",
+    "Stability note"
+   ],
+   "second": {
+    "direct": [
+     "Evaluation of system suitability:",
+     "System suitability evaluation:"
+    ],
+    "propose": [
+     "The relative retention time are given below.",
+     "The relative retention times are given below.",
+     "Grammar"
+    ]
+   }
+  },
+  "U03": {
+   "direct": [
+    "This Schedule describes",
+    "This Schedule sets out"
+   ],
+   "propose": [
+    "Clause XYZ of the Master Agreement",
+    "Clause 12 of the Master Agreement",
+    "Fill in the clause number"
+   ],
+   "second": {
+    "direct": [
+     "from time to time",
+     "at least annually"
+    ],
+    "propose": [
+     "are listed in Attachment XYZ-A",
+     "are listed in Attachment 12-A",
+     "Fill in the attachment"
+    ]
+   }
+  },
+  "U04": {
+   "direct": [
+    "casos notificados",
+    "casos comunicados"
+   ],
+   "propose": [
+    "interferencia",
+    "interferencias perjudiciales",
+    "Terminología UIT"
+   ],
+   "second": {
+    "direct": [
+     "resolver",
+     "solucionar"
+    ],
+    "propose": [
+     "participantes",
+     "interesadas",
+     "Precisión"
+    ]
+   },
+   "decide": [
+    {
+     "ids": [
+      "1",
+      "2"
+     ],
+     "decision": "accept"
+    },
+    {
+     "ids": [
+      "3",
+      "4"
+     ],
+     "decision": "reject"
+    }
+   ]
+  },
+  "U05": {
+   "direct": [
+    "XXX/11111/4",
+    "XXX/11111/5"
+   ],
+   "propose": [
+    "pour les",
+    "pour tous les",
+    "Précision"
+   ],
+   "second": {
+    "direct": [
+     "éventuels",
+     "possibles"
+    ],
+    "propose": [
+     "futures",
+     "à venir",
+     "Style"
+    ]
+   },
+   "decide": [
+    {
+     "ids": [
+      "93",
+      "94"
+     ],
+     "decision": "accept"
+    }
+   ]
+  },
+  "U06": {
+   "direct": [
+    "أسلوبين لحل",
+    "طريقتين لحل"
+   ],
+   "propose": [
+    "تدابير تنظيمية أخرى",
+    "تدابير تنظيمية إضافية",
+    "Wording"
+   ],
+   "second": {
+    "direct": [
+     "وعلى هذا الأساس يستنتج أنه",
+     "ولذلك يستنتج أنه"
+    ],
+    "propose": [
+     "بإحاطة منظمة الطيران المدني الدولي (ICAO) علماً",
+     "بإبلاغ منظمة الطيران المدني الدولي (ICAO)",
+     "Plainer wording"
+    ]
+   },
+   "decide": [
+    {
+     "ids": [
+      "4",
+      "5"
+     ],
+     "decision": "accept"
+    },
+    {
+     "ids": [
+      "6",
+      "7",
+      "8",
+      "9"
+     ],
+     "decision": "reject"
+    }
+   ]
+  },
+  "U07": {
+   "direct": [
+    "at least 24 hours prior to meetings",
+    "at least one business day before meetings"
+   ],
+   "propose": [
+    "within 48 hours after meetings",
+    "within two business days after meetings",
+    "Match the agenda rule"
+   ],
+   "second": {
+    "direct": [
+     "will be given access",
+     "will be given edit access"
+    ],
+    "propose": [
+     "share with care",
+     "share it only with the project team",
+     "Be explicit"
+    ]
+   },
+   "structure": {
+    "after": "All team members will be given",
+    "text": "Archived versions are kept for one year after the project closes."
+   }
+  },
+  "U08": {
+   "direct": [
+    "the laws of Germany",
+    "the laws of the Federal Republic of Germany"
+   ],
+   "propose": [
+    "six (6) months written notice",
+    "nine (9) months written notice",
+    "Customer requested a longer notice period"
+   ],
+   "second": {
+    "direct": [
+     "Formal Dispute Resolution Process",
+     "Formal Dispute Resolution"
+    ],
+    "propose": [
+     "seek immediate injunctive relief",
+     "seek immediate injunctive or other equitable relief",
+     "Broaden the remedy"
+    ]
+   }
+  },
+  "U09": {
+   "direct": [
+    "Recipient Address: City, State, ZIP",
+    "Recipient Address: City, State, Postal code"
+   ],
+   "propose": [
+    "Dear Client Name,",
+    "Dear Ms. Rivera,",
+    "Fill in the addressee"
+   ],
+   "second": {
+    "direct": [
+     "Yours sincerely,",
+     "Kind regards,"
+    ],
+    "propose": [
+     "Recipient Company",
+     "Harbor Analytics Inc.",
+     "Fill in the company"
+    ]
+   }
+  },
+  "U10": {
+   "direct": [
+    "prove your point.",
+    "make your point."
+   ],
+   "propose": [
+    "a powerful way",
+    "an effective way",
+    "Tone"
+   ],
+   "second": {
+    "propose": [
+     "help you make",
+     "help you and your readers make",
+     "Audience"
+    ]
+   },
+   "nth": {
+    "direct": 1,
+    "propose": 1
+   }
+  },
+  "U11": {
+   "direct": [
+    "Word provides header, footer, cover page, and text box designs",
+    "Word provides header, footer, cover page and text box designs"
+   ],
+   "propose": [
+    "complement each other",
+    "work together",
+    "Plainer"
+   ],
+   "second": {
+    "propose": [
+     "a matching cover page",
+     "a coordinated cover page",
+     "Wording"
+    ]
+   }
+  },
+  "U12": {
+   "direct": [
+    "January 31, 2011",
+    "February 1, 2011"
+   ],
+   "propose": [
+    "they also coordinate with your current document look",
+    "they match your current document look",
+    "Shorter"
+   ],
+   "decide": [
+    {
+     "ids": [
+      "1"
+     ],
+     "decision": "reject"
+    }
+   ],
+   "second": {
+    "direct": [
+     "Contoso, Inc",
+     "Contoso, Inc."
+    ],
+    "propose": [
+     "designed to coordinate with the overall look",
+     "designed to match the overall look",
+     "Plainer"
+    ]
+   }
+  },
+  "U13": {
+   "direct": [
+    "prove your point",
+    "make your case"
+   ],
+   "propose": [
+    "the embed code for the video you want to add",
+    "the embed code of the video",
+    "Shorter"
+   ],
+   "decide": [
+    {
+     "ids": [
+      "9"
+     ],
+     "decision": "accept"
+    }
+   ],
+   "second": {
+    "direct": [
+     "When you click Online Video",
+     "When you select Online Video"
+    ],
+    "propose": [
+     "a powerful way",
+     "a strong way",
+     "Tone"
+    ]
+   }
+  },
+  "U14": {
+   "direct": [
+    "Quick Styles gallery on the Home tab",
+    "Styles gallery on the Home tab"
+   ],
+   "propose": [
+    "Change Current Quick Style Set command",
+    "Change Styles command",
+    "Current Word naming"
+   ],
+   "second": {
+    "direct": [
+     "other document building blocks",
+     "other building blocks"
+    ],
+    "propose": [
+     "choose new Theme elements",
+     "choose a new Theme",
+     "Simpler"
+    ]
+   }
+  },
+  "U15": {
+   "direct": [
+    "Document contains",
+    "This document contains"
+   ],
+   "propose": [
+    "Comment, Frame, TextBox",
+    "Comment, Frame and TextBox",
+    "Punctuation"
+   ],
+   "second": {
+    "direct": [
+     "Frame story",
+     "Frame story text"
+    ],
+    "propose": [
+     "Header/Footer, Footnote/Endnote",
+     "headers, footers, footnotes, endnotes",
+     "Plain words"
+    ]
+   }
+  },
+  "U16": {
+   "direct": [
+    "Document text",
+    "Body text"
+   ],
+   "propose": [
+    "Some text",
+    "This text",
+    "Pointer"
+   ],
+   "second": {
+    "direct": [
+     "Paragraph 5",
+     "Paragraph five"
+    ],
+    "propose": [
+     "Paragraph 7",
+     "Final paragraph",
+     "Rename"
+    ]
+   }
+  },
+  "U17": {
+   "direct": [
+    "First Page of second section",
+    "first page of section two"
+   ],
+   "propose": [
+    "Third page of section 2",
+    "Last page of section 2",
+    "Accuracy"
+   ],
+   "second": {
+    "direct": [
+     "First page.",
+     "Cover page."
+    ],
+    "propose": [
+     "Second (even) page.",
+     "Second page (even).",
+     "Order"
+    ]
+   }
+  },
+  "U18": {
+   "direct": [
+    "Following is",
+    "Here is"
+   ],
+   "propose": [
+    "a hyperlink",
+    "the hyperlink",
+    "Article"
+   ],
+   "second": {
+    "direct": [
+     "Here is",
+     "Below is"
+    ],
+    "propose": [
+     "EricWhite.com",
+     "EricWhite.com blog",
+     "Name the destination"
+    ]
+   }
+  },
+  "U19": {
+   "direct": [
+    "Video provides a powerful way",
+    "Video provides an effective way"
+   ],
+   "propose": [
+    "best fits your document",
+    "best suits your document",
+    "Wording"
+   ],
+   "second": {
+    "direct": [
+     "You can also type a keyword",
+     "You can also enter a keyword"
+    ],
+    "propose": [
+     "paste in the embed code",
+     "paste the embed code",
+     "Wording"
+    ]
+   }
+  }
+ }
+}
