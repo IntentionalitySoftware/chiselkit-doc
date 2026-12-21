@@ -1,19 +1,13 @@
 # ChiselKit Doc
 
-A headless review engine for Word and Markdown documents, written in TypeScript. An agent
-reads a document within a byte budget, proposes specific changes with reasons, and a person
-accepts or rejects them, in Doc or in desktop Word. Everything Doc did not touch comes back
-byte for byte.
-
-## The problem
-
 You ask an agent to change the payment term in a Word services agreement from 30 days to
-45. The usual results are a rewritten file (fonts, comments and fields drift, and nobody can
-see what changed) or a chat message telling you what to retype yourself.
+45. Usually you get back a rewritten file, where fonts, comments and fields drift and nobody
+can see what changed, or a chat message telling you what to retype yourself.
 
 What you actually want is the file you sent, with one redline: `30` struck through, `45`
-inserted, authored by the agent, ready for Accept or Reject in Word. That is what Doc does.
-This is the repo's own first test document, [`gate/corpus/T1.docx`](gate/corpus/T1.docx):
+inserted, authored by the agent, ready for Accept or Reject in Word. ChiselKit
+Doc is a headless TypeScript engine that does that for Word and Markdown documents. Here it
+is on the repo's own test agreement, [`gate/corpus/T1.docx`](gate/corpus/T1.docx):
 
 ```ts
 import { readFileSync, writeFileSync } from "node:fs";
@@ -90,15 +84,25 @@ anything structural is a direct edit.
 * **Clean export has a limit.** If a file holds any of those preserved revisions,
   `exportDocx({ mode: "clean" })` refuses with `ExportUnsupported` (`reason:
   "preservedRevisions"`), even when nothing was edited and no proposal is pending. That is
-  11 of the 25 Word files in the P2 corpus. Resolve those revisions in Word first.
+  11 of the 25 Word files in [`gate2/corpus/`](gate2/corpus/). Resolve those revisions in
+  Word first.
 * Call `capabilities()` on an opened document to see what is editable, preserved and
   refused for that file. The full matrix is [docs/capabilities.md](docs/capabilities.md).
 
-When an action would lose something, Doc refuses it with a typed error (`UnsupportedRange`,
-`ExportUnsupported`, …) instead of writing a weaker file. A document you open and export
-without changes comes back as the original bytes; after edits, every ZIP entry except
-`word/document.xml` is byte-identical, only the changed paragraphs are rewritten, and every
-export is re-imported and compared before it is returned.
+Doc refuses with a typed error instead of writing a weaker file in specific cases. An edit
+or proposal that covers a field, note reference, image or other preserved content, or
+touches a locked paragraph, is `UnsupportedRange`. An export that would need something Doc
+cannot write back to Word (new tables or table structure, new or changed links, new images,
+block type changes, moves, or a clean copy over preserved revisions) is `ExportUnsupported`.
+
+Some losses are accepted, not refused: removing a whole paragraph removes its fields and can
+leave a footnote's text unreferenced, and edited paragraphs lose their `w:rsid*` attributes
+(see "Known losses" in [docs/capabilities.md](docs/capabilities.md)).
+
+A document you open and export without changes comes back as the original bytes. After
+edits, every ZIP entry except `word/document.xml` is byte-identical, only the changed
+paragraphs are rewritten, and every export is re-imported and compared before it is
+returned.
 
 ## What else the core does
 
@@ -114,22 +118,22 @@ export is re-imported and compared before it is returned.
 * **Markdown:** a CommonMark subset in and out; open proposals and content Markdown cannot
   hold are reported rather than dropped silently.
 
-## What exists today
+## What you can use today
 
-* **A TypeScript library**, run from source by Node ≥ 24 (Bun runs it too). It is not
-  published to npm, and there is no CLI, no review UI and no hosted service. The API is
-  `openDoc`, `replayDoc` and `restoreDoc` from [`src/index.ts`](src/index.ts), specified in
-  [docs/contracts/p1.md](docs/contracts/p1.md).
-* **Phase 1**, the domain core: model, reads, edits, proposals, replay.
-* **Phase 2 and 2b**, Word exchange: the capability report, typed refusals, and editing
-  paragraphs whose paragraph mark is a tracked change
-  ([docs/contracts/p2.md](docs/contracts/p2.md)).
-* **Phase 3**, a private Cloudflare Worker in [`worker/`](worker/) that hosts the core as one
-  SQLite Durable Object per document ([docs/contracts/p3.md](docs/contracts/p3.md)). It is
-  reachable only through a Service Binding (its public `fetch` answers 404), it has been
-  tested in local workerd only and it has never been deployed.
-* **Not built:** PDF, comment editing, tracked moves or formatting, tracked paragraph
-  insertion or deletion, and a review UI.
+* **The core**, a TypeScript library run from source by Node ≥ 24 (Bun runs it too). This
+  is the part to try. It is not published to npm, and there is no CLI, no review UI and no
+  hosted service. The API is `openDoc`, `replayDoc` and `restoreDoc` from
+  [`src/index.ts`](src/index.ts), specified in [docs/contracts/p1.md](docs/contracts/p1.md);
+  Word exchange is specified in [docs/contracts/p2.md](docs/contracts/p2.md).
+* **A local, private Worker** in [`worker/`](worker/) that hosts the core as one SQLite
+  Cloudflare Durable Object per document ([docs/contracts/p3.md](docs/contracts/p3.md)).
+  `npm run build:worker` builds it into `worker/dist/`. It is reachable only through a
+  Service Binding (its public `fetch` answers 404), it has been tested in local workerd
+  only, and it has never been deployed.
+* **Limits:** proposals are paragraph-local plain text. There is no PDF export, no comment
+  editing, and no tracked moves, formatting changes or paragraph insertions and deletions.
+  The core accepts DOCX files up to 50 MB and 50,000 blocks; the Worker caps them at
+  16 MiB and 2,500 blocks.
 
 ## Try it
 
@@ -151,17 +155,17 @@ fail with `EngineError`.
 ## Verify it
 
 ```sh
-scripts/fetch-validator.sh   # once: the pinned Open XML SDK validator the P2 gates use
+scripts/fetch-validator.sh   # once: the pinned Open XML SDK validator the Word gates use
 scripts/gate.sh
 ```
 
-[`scripts/gate.sh`](scripts/gate.sh) runs the typecheck, the P1 gate in Node and Bun, the P2
-and P2b gates (Word package validation, accept/reject round trips, refusals), a workerd smoke
-test (report only) and the P3 Worker gate in local workerd. `node gate/run.ts --list` prints
-each P1 case and the guarantee it checks. Each gate's files and expected results are locked by
-SHA-256 in its `LOCK.json` (for example [`gate/LOCK.json`](gate/LOCK.json)); later gate changes
-are recorded in its `AMENDMENTS.md`, and deliberate departures from a contract in
-[docs/deviations.md](docs/deviations.md).
+[`scripts/gate.sh`](scripts/gate.sh) runs the typecheck, the core gate in Node and Bun,
+the Word exchange gates (package validation, accept/reject round trips, refusals), a workerd
+smoke test (report only) and the Worker gate in local workerd. `node gate/run.ts --list`
+prints each core case and the guarantee it checks. Each gate's files and expected results
+are locked by SHA-256 in its `LOCK.json` (for example [`gate/LOCK.json`](gate/LOCK.json));
+later gate changes are recorded in its `AMENDMENTS.md`, and deliberate departures from a
+contract in [docs/deviations.md](docs/deviations.md).
 
 ## Documentation
 
@@ -178,9 +182,9 @@ This repository is public, but it is not open-source licensed. [NOTICE](NOTICE) 
 "Copyright (c) 2026 David Turner. All rights reserved.", `package.json` declares
 `UNLICENSED`, and there is no LICENSE file, so no right to use, copy, modify or redistribute
 the code is granted. [NOTICE](NOTICE) also carries the third-party notices for markdown-it's
-dependencies (`entities`, BSD-2-Clause; `argparse`, PSF-2.0). The P2 Word test corpus is unmodified files
-from MIT-licensed projects plus CC0 constructions; sources and licenses are in
-[gate2/corpus/NOTICE.md](gate2/corpus/NOTICE.md).
+dependencies (`entities`, BSD-2-Clause; `argparse`, PSF-2.0). The Word test corpus in
+`gate2/corpus/` is unmodified files from MIT-licensed projects plus CC0 constructions;
+sources and licenses are in [gate2/corpus/NOTICE.md](gate2/corpus/NOTICE.md).
 
 ---
 
