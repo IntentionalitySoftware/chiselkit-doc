@@ -62,12 +62,14 @@ accepts and rejects it to Word's results.
 This is the one rule to understand before you point an agent at someone else's contract.
 
 * **`propose`** records a pending proposal: a paragraph-local insert, delete or replace of
-  plain text, with author, reason and time. **Only pending proposals become redlines**
-  (`w:del` / `w:ins`) in a tracked export. An accepted proposal is written as plain
-  accepted text; a rejected one leaves no trace.
+  plain text, with author, reason and time. Of the changes made in Doc, **only pending
+  proposals become redlines** (`w:del` / `w:ins`) in a tracked export. An accepted
+  proposal is written as plain accepted text; a rejected one leaves no trace.
 * **`apply`** (replace, format, insert, remove, split, join, move and retype blocks) changes
-  the accepted document directly. A tracked export writes those changes as ordinary text,
-  with no redline and no warning, exactly like the typo fix above.
+  the accepted document directly. A tracked export writes text edits, formatting and
+  inserted or removed paragraphs as ordinary content, with no redline and nothing in the
+  export that flags them, exactly like the typo fix above. Changes Word cannot hold this
+  way, such as moves and block type changes, are refused at export instead.
 
 So for a counterparty document, keep agents on `propose`. Proposals cannot yet express a
 new clause, a struck whole paragraph, a move or a formatting change as a tracked change;
@@ -78,10 +80,13 @@ anything structural is a direct edit.
 * Ordinary tracked insertions and deletions come in as pending proposals with their Word
   author and date (marked `authenticated: false`). You can accept them, reject them or leave
   them open; open ones are written back byte for byte.
-* Tracked moves, formatting changes, revisions around fields, notes or objects, nested
-  revisions and table-row revisions lock their paragraph. Doc keeps them verbatim for Word to
-  resolve, and refuses to edit inside them.
-* **Clean export has a limit.** If a file holds any of those preserved revisions,
+* Revisions Doc cannot decide stay in the file verbatim for Word to resolve. Tracked moves,
+  formatting changes, revisions around fields, notes or objects, and nested revisions lock
+  their paragraph against edits. Revised table rows or cells make the whole table a
+  preserved block. A tracked paragraph mark leaves its paragraph editable, but the mark
+  itself can only be accepted or rejected in Word.
+* **Clean export has a limit.** If a file holds any preserved revision (one of the above,
+  or a tracked change that alters no text),
   `exportDocx({ mode: "clean" })` refuses with `ExportUnsupported` (`reason:
   "preservedRevisions"`), even when nothing was edited and no proposal is pending. That is
   11 of the 25 Word files in [`gate2/corpus/`](gate2/corpus/). Resolve those revisions in
@@ -99,10 +104,10 @@ Some losses are accepted, not refused: removing a whole paragraph removes its fi
 leave a footnote's text unreferenced, and edited paragraphs lose their `w:rsid*` attributes
 (see "Known losses" in [docs/capabilities.md](docs/capabilities.md)).
 
-A document you open and export without changes comes back as the original bytes. After
-edits, every ZIP entry except `word/document.xml` is byte-identical, only the changed
-paragraphs are rewritten, and every export is re-imported and compared before it is
-returned.
+If nothing changed, a tracked export returns the original bytes (so does a clean export of
+a file that had no tracked changes). Otherwise every ZIP entry except `word/document.xml` is
+byte-identical, only the changed paragraphs are rewritten, and the result is re-imported and
+compared with the model before it is returned.
 
 ## What else the core does
 
@@ -122,7 +127,7 @@ returned.
 
 * **The core**, a TypeScript library run from source by Node ≥ 24 (Bun runs it too). This
   is the part to try. It is not published to npm, and there is no CLI, no review UI and no
-  hosted service. The API is `openDoc`, `replayDoc` and `restoreDoc` from
+  hosted service. The entry points are `openDoc`, `replayDoc` and `restoreDoc` from
   [`src/index.ts`](src/index.ts), specified in [docs/contracts/p1.md](docs/contracts/p1.md);
   Word exchange is specified in [docs/contracts/p2.md](docs/contracts/p2.md).
 * **A local, private Worker** in [`worker/`](worker/) that hosts the core as one SQLite
@@ -162,10 +167,10 @@ scripts/gate.sh
 [`scripts/gate.sh`](scripts/gate.sh) runs the typecheck, the core gate in Node and Bun,
 the Word exchange gates (package validation, accept/reject round trips, refusals), a workerd
 smoke test (report only) and the Worker gate in local workerd. `node gate/run.ts --list`
-prints each core case and the guarantee it checks. Each gate's files and expected results
-are locked by SHA-256 in its `LOCK.json` (for example [`gate/LOCK.json`](gate/LOCK.json));
-later gate changes are recorded in its `AMENDMENTS.md`, and deliberate departures from a
-contract in [docs/deviations.md](docs/deviations.md).
+prints each core case and the guarantee it checks. Each gate's own files are locked by
+SHA-256 in its `LOCK.json` (for example [`gate/LOCK.json`](gate/LOCK.json)); later gate
+changes are recorded in its `AMENDMENTS.md`, and deliberate departures from a contract in
+[docs/deviations.md](docs/deviations.md).
 
 ## Documentation
 
@@ -183,8 +188,10 @@ This repository is public, but it is not open-source licensed. [NOTICE](NOTICE) 
 `UNLICENSED`, and there is no LICENSE file, so no right to use, copy, modify or redistribute
 the code is granted. [NOTICE](NOTICE) also carries the third-party notices for markdown-it's
 dependencies (`entities`, BSD-2-Clause; `argparse`, PSF-2.0). The Word test corpus in
-`gate2/corpus/` is unmodified files from MIT-licensed projects plus CC0 constructions;
-sources and licenses are in [gate2/corpus/NOTICE.md](gate2/corpus/NOTICE.md).
+`gate2/corpus/` is unmodified files from MIT-licensed projects plus CC0 constructions; see
+[gate2/corpus/NOTICE.md](gate2/corpus/NOTICE.md), with per-file sources in
+[`manifest.json`](gate2/corpus/manifest.json) and license texts in
+[`licenses/`](gate2/corpus/licenses/).
 
 ---
 
