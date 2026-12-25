@@ -183,15 +183,19 @@ changes are recorded in its `AMENDMENTS.md`, and deliberate departures from a co
 
 ## License
 
-This repository is public, but it is not open-source licensed. [NOTICE](NOTICE) reads
-"Copyright (c) 2026 David Turner. All rights reserved.", `package.json` declares
-`UNLICENSED`, and there is no LICENSE file, so no right to use, copy, modify or redistribute
-the code is granted. [NOTICE](NOTICE) also carries the third-party notices for markdown-it's
-dependencies (`entities`, BSD-2-Clause; `argparse`, PSF-2.0). The Word test corpus in
-`gate2/corpus/` is unmodified files from MIT-licensed projects plus CC0 constructions; see
-[gate2/corpus/NOTICE.md](gate2/corpus/NOTICE.md), with per-file sources in
-[`manifest.json`](gate2/corpus/manifest.json) and license texts in
-[`licenses/`](gate2/corpus/licenses/).
+ChiselKit Doc is licensed under the [MIT License](LICENSE), copyright (c) 2026 David Turner.
+Third-party material keeps its own copyright and license:
+
+* [NOTICE](NOTICE) carries the third-party notices for markdown-it's dependencies
+  (`entities`, BSD-2-Clause; `argparse`, PSF-2.0).
+* The Word files in `gate/corpus/` are copies of, or built from,
+  [python-docx](https://github.com/python-openxml/python-docx) test documents, copyright (c)
+  2013 Steve Canny, under [python-docx's MIT license](gate2/corpus/licenses/python-docx-MIT.txt).
+* The Word test corpus in `gate2/corpus/` is unmodified files from MIT-licensed projects plus
+  CC0 constructions; see [gate2/corpus/NOTICE.md](gate2/corpus/NOTICE.md), with per-file
+  sources in [`manifest.json`](gate2/corpus/manifest.json) and license texts in
+  [`licenses/`](gate2/corpus/licenses/). The files in `gate3/corpus/` are CC0 constructions
+  ([`manifest.json`](gate3/corpus/manifest.json)).
 
 ---
 
