@@ -65,9 +65,12 @@ imported proposal (`revisionIds`) or under `preserved` by element name.
   (gate `C-*`, the second-save loop).
 * A whole-clause proposal is `w:ins` or `w:del` on every run and paragraph mark of its
   paragraphs (p3b §4). Accept and reject leave the neighbours unchanged and no empty
-  paragraph, checked by the gate's resolver, docxkeun and the core after re-import. LibreOffice 24.2
-  restyles a heading that directly follows a struck clause ending in body text when the strike is
-  accepted; the file's XML asks for no such change. Not opened in desktop Word.
+  paragraph, checked by the gate's resolver, docxkeun and the core after re-import. Not opened in
+  desktop Word. LibreOffice 24.2 (reported, not gated) was compared with docxkeun on Accept All and
+  Reject All of the gate's 221 exports: 376 of 442 give the same paragraphs, styles and list labels.
+  56 of the rest are U02 and U06, whose untouched source files already differ. In 7 only blank
+  paragraphs differ, 1 is how a field is displayed, and in 2 (K4) a heading becomes body text when a
+  clause is tracked next to a paragraph mark another reviewer deleted.
 * Not supported: tracked moves, tracked formatting, comment editing.
 
 ## Typed refusals
