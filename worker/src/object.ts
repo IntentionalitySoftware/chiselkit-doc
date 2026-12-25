@@ -1,12 +1,14 @@
 // DocumentObject (docs/contracts/p3.md §4–§9): one SQLite Durable Object per document around the core.
 import { DurableObject } from "cloudflare:workers";
 import { openDoc, replayDoc, restoreDoc, RELEASE, type DocCore } from "../../src/index.ts";
+import { REVIEW_MESSAGES } from "../../src/engine.ts";
+import { RELEASE_BEFORE_MODES } from "../../src/limits.ts";
 import { parseHandle } from "../../src/reads.ts";
 import { LIMITS } from "./contract.ts";
-import { ok, fail, unavailable, fault, hang, loaded, coreCtx, sameTenant, canonical, jsonBytes, timeOf, type Ctx, type Out } from "./host.ts";
+import { ok, fail, unavailable, fault, hang, loaded, coreCtx, isGuest, sameTenant, canonical, jsonBytes, timeOf, type Ctx, type Out } from "./host.ts";
 import { createTables, hasTables, kvGet, kvPut, putBytes, putJson, getBytes, getJson, getRange, bytesOf, hasData, type Sql } from "./store.ts";
 
-const KNOWN_RELEASES = new Set([RELEASE]);
+const KNOWN_RELEASES = new Set([RELEASE_BEFORE_MODES, RELEASE]);
 const READS = new Set(["describe", "find", "read", "view", "proposals", "capabilities", "lastEdited", "traceInstance", "verifyIntegrity", "export"]);
 const KEYED = new Set(["apply", "propose", "accept", "reject", "undo", "revertTo"]);
 const enc = new TextEncoder();
@@ -16,6 +18,8 @@ const deleted = () => fail("Deleted", "the document was destroyed");
 const notFound = () => fail("DocumentNotFound", "no such document");
 const tenantMismatch = () => fail("TenantMismatch", "the document belongs to another organization or canvas");
 const exists = () => fail("DocumentExists", "the document already exists");
+const reviewRequired = (reason: keyof typeof REVIEW_MESSAGES, op: string, c: Ctx) => fail("ReviewRequired", REVIEW_MESSAGES[reason], { mode: "review", reason, op, actor: c.actor.kind });
+const defaultMode = (format: string) => (format === "docx" ? "review" : "edit");
 const tooLarge = (code: string, limit: keyof typeof LIMITS) => fail(code, limit + " is " + LIMITS[limit], { limit, max: LIMITS[limit] });
 
 type Pin = { organization: string; canvas: string; document: string };
@@ -110,7 +114,9 @@ export class DocumentObject extends DurableObject {
         try { source = sourceOf("markdown", upload); } catch { return fail("ImportFailed", "the Markdown upload is not valid UTF-8"); }
       } else source = { kind: "docx", bytes: upload };
     } else source = { kind: "blank" };
-    const r = (await openDoc({ ctx: coreCtx(env, c, 0), idSeed: c.document, source })) as Out;
+    const mode = input.mode ?? defaultMode(format);
+    if (format === "docx" && mode === "edit" && isGuest(c)) return reviewRequired("mode", "open", c);
+    const r = (await openDoc({ ctx: coreCtx(env, c, 0), idSeed: c.document, source, mode })) as Out;
     if (!r.ok) { if (coreFailed(r)) throw new Error("core"); return r; }
     const core = r.value as DocCore;
     const blocks = (core.view() as any).value.blocks.length;
@@ -124,7 +130,7 @@ export class DocumentObject extends DurableObject {
     this.ctx.storage.transactionSync(() => {
       createTables(sql);
       kvPut(sql, "pin", { organization: c.organization, canvas: c.canvas, document: c.document });
-      kvPut(sql, "load", { method, format, sha256: sha, value: JSON.stringify(value) });
+      kvPut(sql, "load", { method, format, mode, sha256: sha, value: JSON.stringify(value) });
       kvPut(sql, "source", { kind: source.kind, sha256: sha, length: upload?.length ?? 0 });
       if (upload) putBytes(sql, "upload", 0, upload);
       putJson(sql, "journal", 0, entry);
@@ -141,6 +147,8 @@ export class DocumentObject extends DurableObject {
     const load = kvGet(this.#sql, "load");
     if (load?.method !== method) return exists();
     if (method === "open" && (load.format !== input.format || load.sha256 !== (await sha256(input.bytes)))) return exists();
+    // A document loaded before modes existed is an edit document; its callers named none.
+    if (method === "open" && (load.mode === undefined ? (input.mode ?? "edit") !== "edit" : (input.mode ?? defaultMode(input.format)) !== load.mode)) return exists();
     return ok(JSON.parse(load.value));
   }
 
@@ -161,7 +169,8 @@ export class DocumentObject extends DurableObject {
     const M = this.#migrationTx();
     const details = this.#details(to);
     for (const s of this.#snapshots()) {
-      if (s.tx > limit || s.tx > to || s.release !== RELEASE) continue;
+      // Another release's snapshots are ignored, except a fork's first one: it is the fork's source.
+      if (s.tx > limit || s.tx > to || (s.release !== RELEASE && !(row.fork && s.tx === 0 && KNOWN_RELEASES.has(s.release)))) continue;
       let snap: any;
       try { snap = JSON.parse(dec.decode(getBytes(this.#sql, "snapshot", s.tx) ?? new Uint8Array())); } catch { continue; }
       const log = this.#journal(s.tx, to);
@@ -264,6 +273,8 @@ export class DocumentObject extends DurableObject {
     if (this.#mismatch) return fail("EngineMismatch", "this engine cannot replay the document's journal; migrate or roll forward", { reason: this.#mismatch });
     const id = this.#identity();
     const head = id.tx;
+    const held = this.#core!.reviewRefusal(method, coreCtx(env, c, head + 1).actor, rest.tx, isGuest(c));
+    if (held) return reviewRequired(held, method, c);
     const expired = () => fail("Conflict", "the history this needs is older than historyWindow (" + LIMITS.historyWindow + " transactions); read again", { headTx: head, reason: "expired", blocks: [] });
     if (method === "undo" && Number.isInteger(rest.tx) && head - rest.tx > LIMITS.historyWindow) return expired();
     if (Number.isInteger(rest.baseTx) && head - rest.baseTx > LIMITS.historyWindow) return expired();

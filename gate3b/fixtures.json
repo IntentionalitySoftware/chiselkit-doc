@@ -1,0 +1,245 @@
+{
+ "about": "P3b fixtures (CHIS-245): realistic whole clauses on the frozen gate2 corpus and gate3's L1 licence agreement. 'insert' puts new paragraphs after (or before) the paragraph holding 'after'/'before', each formatted like the paragraph holding its 'like' (null: the anchor). 'strike' names consecutive paragraphs. 'second' is struck after export and re-import. A literal starting with '=' must equal the paragraph's trimmed text, any other must occur in exactly one paragraph of the accepted text.",
+ "files": {
+  "K1": {
+   "insert": {
+    "after": "Neither party is liable for indirect",
+    "blocks": [
+     [
+      "Audit rights",
+      "=Liability"
+     ],
+     [
+      "The Client may audit the Supplier's records relating to the Services once per calendar year on ten business days' written notice.",
+      null
+     ]
+    ]
+   },
+   "strike": [
+    "=Term and termination",
+    "Either party may terminate this agreement"
+   ],
+   "second": [
+    "These obligations survive termination"
+   ],
+   "why": "numbered headings; comment, footnote and two open revisions elsewhere"
+  },
+  "K2": {
+   "insert": {
+    "before": "=Governing law",
+    "blocks": [
+     [
+      "Return of materials",
+      "=Term"
+     ],
+     [
+      "On request, the Recipient shall return or destroy all confidential information within ten days.",
+      "This agreement lasts two years"
+     ]
+    ]
+   },
+   "strike": [
+    "=Term",
+    "This agreement lasts two years"
+   ],
+   "second": [
+    "=Governing law",
+    "This agreement is governed by"
+   ],
+   "why": "insertion before a heading; second save strikes the last clause of the document"
+  },
+  "K3": {
+   "insert": {
+    "after": "Renew the two South contracts",
+    "blocks": [
+     [
+      "Hire a regional manager for the South",
+      null
+     ]
+    ]
+   },
+   "strike": [
+    "Renew the two South contracts"
+   ],
+   "second": [
+    "Customer churn fell"
+   ],
+   "why": "numbered list items; section breaks, table, image, endnote"
+  },
+  "K4": {
+   "insert": {
+    "after": "Deliverables are",
+    "blocks": [
+     [
+      "The Consultant will provide a draft of the report ten days before the workshop.",
+      null
+     ]
+    ]
+   },
+   "strike": [
+    "=Expenses",
+    "Pre-approved travel expenses"
+   ],
+   "second": [
+    "The first instalment is due"
+   ],
+   "why": "beside another reviewer's revisions and the end of a comment range; strikes the last clause of the document"
+  },
+  "K5": {
+   "insert": {
+    "after": "Update the risk register",
+    "blocks": [
+     [
+      "Confirm holiday cover with your line manager.",
+      null
+     ],
+     [
+      "Close out overdue actions from October.",
+      null
+     ]
+    ]
+   },
+   "strike": [
+    "Submit timesheets by Friday"
+   ],
+   "second": [
+    "=Appendix"
+   ],
+   "why": "list items between hyperlinks and bookmarks"
+  },
+  "U02": {
+   "insert": {
+    "after": "peak is about 29.39 min",
+    "blocks": [
+     [
+      "Record the retention time of each peak in the instrument log.",
+      null
+     ]
+    ]
+   },
+   "strike": [
+    "peak is about 29.39 min"
+   ],
+   "second": [
+    "[Label as sample preparation-1 and 2]"
+   ],
+   "why": "a file with 250 other revisions, tracked marks, moves and revised tables"
+  },
+  "U06": {
+   "insert": {
+    "after": "وبالنسبة لكلتا الحالتين",
+    "blocks": [
+     [
+      "تنطبق هذه الأحكام على جميع الإدارات المعنية.",
+      null
+     ]
+    ]
+   },
+   "strike": [
+    "وبالنسبة لكلتا الحالتين"
+   ],
+   "second": [
+    "ويفترض أن تعالج"
+   ],
+   "why": "right-to-left text among 452 imported revisions"
+  },
+  "U07": {
+   "insert": {
+    "after": "Members may abstain from voting.",
+    "blocks": [
+     [
+      "The chair may defer a decision once.",
+      null
+     ]
+    ]
+   },
+   "strike": [
+    "No decision is made if there are any thumbs-down votes."
+   ],
+   "second": [
+    "Members may abstain from voting."
+   ],
+   "why": "numbered and bulleted list styles interleaved"
+  },
+  "U08": {
+   "insert": {
+    "after": "A Party may seek immediate injunctive relief",
+    "blocks": [
+     [
+      "Continued performance",
+      "=Injunctive Relief"
+     ],
+     [
+      "Each Party shall continue to perform its obligations while a dispute is being resolved.",
+      null
+     ]
+    ]
+   },
+   "strike": [
+    "=Injunctive Relief",
+    "A Party may seek immediate injunctive relief"
+   ],
+   "second": [
+    "=Termination for Convenience",
+    "Customer may terminate the Agreement for convenience"
+   ],
+   "why": "a real contract with multi-level heading styles"
+  },
+  "U12": {
+   "insert": {
+    "after": "We really appreciate your business.",
+    "blocks": [
+     [
+      "Please contact us within 30 days with any questions.",
+      null
+     ]
+    ]
+   },
+   "strike": [
+    "Because you are one of our largest customers"
+   ],
+   "second": [
+    "When you create pictures, charts, or diagrams"
+   ],
+   "why": "template letter"
+  },
+  "U13": {
+   "insert": {
+    "after": "Video provides a powerful way",
+    "blocks": [
+     [
+      "A short summary follows.",
+      null
+     ]
+    ]
+   },
+   "strike": [
+    "When you click Online Video"
+   ],
+   "second": [
+    "Video provides a powerful way"
+   ],
+   "why": "next to paragraphs two other authors inserted and deleted whole"
+  },
+  "L1": {
+   "insert": {
+    "after": "Payment is due in",
+    "blocks": [
+     [
+      "The Client may withhold a disputed amount until the dispute is resolved.",
+      null
+     ]
+    ]
+   },
+   "strike": [
+    "=Price changes",
+    "The Supplier may increase the subscription fees",
+    "No increase shall exceed"
+   ],
+   "second": [
+    "The Supplier may use any feedback"
+   ],
+   "why": "a ten-page negotiated licence agreement"
+  }
+ }
+}

@@ -62,7 +62,8 @@ export const HOST_CODES = ["InvalidContext", "TenantMismatch", "RoleForbidden", 
   "RequestTooLarge", "RequestMismatch", "ResultTooLarge", "DocumentTooLarge", "EngineMismatch", "MigrationFailed", "EngineUnavailable"];
 export const CORE_CODES = ["InvalidRequest", "InvalidEdit", "BatchLimitExceeded", "TextTooLong", "UnknownBlock", "NoMatch", "AmbiguousMatch",
   "PartialGrapheme", "UnsupportedRange", "HandleExpired", "Conflict", "TxOutOfRange", "ProposalNotFound", "ProposalClosed", "ProposalStale",
-  "ProposalOverlap", "StaleProposals", "ExportUnsupported", "ExportMismatch", "Lossy", "ChangesUnavailable", "ImportFailed", "ImportTooLarge"];
+  "ProposalOverlap", "StaleProposals", "ExportUnsupported", "ExportMismatch", "Lossy", "ChangesUnavailable", "ImportFailed", "ImportTooLarge",
+  "ReviewRequired"];
 
 // ---------------------------------------------------------------- contexts and the clock
 

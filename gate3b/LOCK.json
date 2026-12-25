@@ -1,0 +1,16 @@
+{
+  "lockedAt": "p3b-lock-2",
+  "files": {
+    "build-expected.ts": "ee9520e4f8981d05908c61dc2e3037b9e1e548eb448aecb178bf4b1276c638d4",
+    "cases/clauses.ts": "77930005421e6dec4eae0530a5577b04db0bbdd93ec078cb2687663fe903f738",
+    "cases/common.ts": "8971cf9d3e27aa08d7677f67490dd00f36f0f9bf0773691e25d6f6db525f1cb0",
+    "cases/lifecycle.ts": "d4163a849901b6c74a84f2b9eb695e8b32120dde6e9db1c35cc622df08b716ee",
+    "cases/mode.ts": "1b93ed3a76fd8e11aef54b6659f6b3fb8a88a617ea38fc057e7c10ffedc3827c",
+    "cases/validate.ts": "8d680257d1cb1c5a0b33161dcf771a6d6971fd2039799b25552956d2796a536e",
+    "cases/worker.ts": "a8c2a18b143149952df64573206683c04e143d6595a65bc661eef7102b90714d",
+    "expected.json": "dbfc99747eebb719a86acdd88da31847dea276e9b36e6df02ff2c5945cb02299",
+    "fixtures.json": "0536c507ef35e4a60cfd9f57b5591fc225cf0b3ddd08a3e37a203a30d73c24ee",
+    "lib3b.ts": "35534802bf7abdcf05143de8fda1d250a849402a03783abdc19740c7f1d47ae7",
+    "run.ts": "7e011be2e950899dcece1a38c21b0261179db54c8de93e895926181d5e57b2da"
+  }
+}

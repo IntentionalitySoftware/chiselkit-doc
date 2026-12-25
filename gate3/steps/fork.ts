@@ -54,7 +54,7 @@ export async function fork(): Promise<Failures> {
     const T1doc = new Doc(f, b, T1, tw.ok ? new Twin(tw.value) : null);
     f.check(tw.ok, "the reference restores the source state", tw.code);
     await T1doc.w("propose", { at: { match: "Kingsway Distribution" }, text: "Kingsway Freight" }, "agent", "a write on the target");
-    await T1doc.w("apply", { edits: [{ op: "format", at: { match: "Consumer Prices" }, add: [{ type: "em" }] }] }, "agent", "another write on the target");
+    await T1doc.w("apply", { edits: [{ op: "format", at: { match: "Consumer Prices" }, add: [{ type: "em" }] }] }, "person", "another write on the target");
     // At a past tx, into another organization.
     const T2 = docId("t2");
     const other = { organization: "org_other", canvas: "cnv_other" };

@@ -3,14 +3,14 @@ export type ErrorCode =
   | "NoMatch" | "AmbiguousMatch" | "PartialGrapheme" | "UnsupportedRange" | "HandleExpired"
   | "Conflict" | "TxOutOfRange" | "ProposalNotFound" | "ProposalClosed" | "ProposalStale"
   | "ProposalOverlap" | "StaleProposals" | "ExportUnsupported" | "ExportMismatch" | "Lossy"
-  | "ChangesUnavailable" | "ImportFailed" | "ImportTooLarge" | "ReplayMismatch" | "EngineError";
+  | "ChangesUnavailable" | "ImportFailed" | "ImportTooLarge" | "ReplayMismatch" | "ReviewRequired" | "EngineError";
 
 export const ERROR_CODES: readonly ErrorCode[] = [
   "InvalidRequest", "InvalidEdit", "BatchLimitExceeded", "TextTooLong", "UnknownBlock", "NoMatch",
   "AmbiguousMatch", "PartialGrapheme", "UnsupportedRange", "HandleExpired", "Conflict", "TxOutOfRange",
   "ProposalNotFound", "ProposalClosed", "ProposalStale", "ProposalOverlap", "StaleProposals",
   "ExportUnsupported", "ExportMismatch", "Lossy", "ChangesUnavailable", "ImportFailed", "ImportTooLarge",
-  "ReplayMismatch", "EngineError",
+  "ReplayMismatch", "ReviewRequired", "EngineError",
 ];
 
 export type Outcome<T> = { ok: true; value: T } | { ok: false; code: ErrorCode; message: string; details?: Record<string, unknown> };

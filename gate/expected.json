@@ -6,7 +6,7 @@
     "word-rejected.docx": "7f8cccef966df2bd3eee83fe8291f7d83b1b1dd3a1d3f87aaadb8a84d45d2b27",
     "phase0-tracked.docx": "9786db8eca47beb8528b7bcfff0ab06e8311f5d2f718fba35a15013c287836e5"
   },
-  "release": "chiselkit-doc/p1",
+  "release": "chiselkit-doc/p3b",
   "actors": {
     "importer": {
       "id": "system:import",

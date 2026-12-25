@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# P1 gate + P2 gate: typecheck, both gates in Node and Bun, workerd smoke (report only), then the P3 gate.
+# P1, P2, P2b and P3b gates: typecheck, each gate in Node and Bun, workerd smoke (report only), then the P3 gate.
 # Runs one test process at a time.
 set -u
 cd "$(dirname "$0")/.."
@@ -27,6 +27,13 @@ node gate2b/run.ts --json=gate2b/out/node.json || status=1
 echo
 echo "== P2b gate in Bun (V2, the validator, runs in Node)"
 node_modules/.bin/bun gate2b/run.ts --skip=V2 --json=gate2b/out/bun.json || status=1
+echo
+echo "== P3b gate in Node (needs the validator; W runs local workerd)"
+mkdir -p gate3b/out
+node gate3b/run.ts --json=gate3b/out/node.json || status=1
+echo
+echo "== P3b gate in Bun (V, the validator, and W, the Worker, run in Node)"
+node_modules/.bin/bun gate3b/run.ts --skip=V --json=gate3b/out/bun.json || status=1
 echo
 echo "== workerd smoke (check and report only; never fails the gate)"
 if [ -f scripts/workerd-smoke.ts ]; then node scripts/workerd-smoke.ts || echo "workerd smoke: FAILED (report only)"; else echo "workerd smoke: not built"; fi

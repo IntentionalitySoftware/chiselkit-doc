@@ -1,4 +1,6 @@
 // Shared Worker helpers: outcomes, the test-only HOST binding (p3 §9), clocks and actors (p3 §3).
+import type { Ctx as CoreCtx } from "../../src/index.ts";
+
 export type Out = { ok: true; value: any } | { ok: false; code: string; message: string; details?: Record<string, unknown> };
 export const ok = (value: unknown): Out => ({ ok: true, value });
 export const fail = (code: string, message: string, details?: Record<string, unknown>): Out => (details ? { ok: false, code, message, details } : { ok: false, code, message });
@@ -50,10 +52,12 @@ export function timeOf(env: any, tx: number): string {
   const c = host(env)?.clock;
   return c ? iso(c.start + tx * c.step) : iso(Date.now());
 }
-export function coreCtx(env: any, c: Ctx, tx: number) {
+export function coreCtx(env: any, c: Ctx, tx: number): CoreCtx {
   const kind = c.actor.kind === "agent" ? "agent" : c.actor.kind === "system" ? "system" : "person";
   return { actor: { id: c.actor.id, kind, name: c.actor.label }, time: timeOf(env, tx) };
 }
+/** Recorded as people, but not known to be one: held to the agent rules in review (p3b §2). */
+export const isGuest = (c: Ctx) => c.actor.kind === "grant" || c.actor.kind === "visitor";
 export const sameTenant = (a: { organization: string; canvas: string }, b: { organization: string; canvas: string }) => a.organization === b.organization && a.canvas === b.canvas;
 
 export function canonical(v: unknown): string {

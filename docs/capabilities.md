@@ -1,9 +1,12 @@
-# Capability and loss matrix (P2, P2b)
+# Capability and loss matrix (P2, P2b, P3b)
 
 What ChiselKit Doc edits, preserves and refuses when it opens a Word file or Markdown, and
 what each refusal looks like. Contract: `docs/contracts/p2.md` (DOCX exchange) on top of
 `docs/contracts/p1.md`. Evidence: `gate2/` (25-file corpus, 117 cases), `gate2b/` (tracked paragraph marks, 41
-cases; contract §8) and the P1 gate.
+cases; contract §8), `gate3b/` (review mode and whole clauses; `docs/contracts/p3b.md`) and the P1 gate.
+
+**Review mode.** A Word file opens in `"review"` by default: agents can only propose, so "Direct edit"
+below means a person's edit, or anyone's in a document opened in `"edit"` (p3b §1).
 
 **Rule of thumb.** Doc edits the text of ordinary paragraphs, headings and simple table
 cells, and proposes tracked replacements there. Everything else in the file is carried
@@ -19,7 +22,7 @@ proposals, preserved revisions by element, note and comment counts.
 
 | Content | Read as | Direct edit | Tracked proposal | Export | Refusal |
 |---|---|---|---|---|---|
-| Body paragraphs, headings (style or outline level), list items | `paragraph`, `heading` (editable) | yes: text, bold, italic, underline, strike; split, join, insert, remove | yes, by range or match | tracked and clean | — |
+| Body paragraphs, headings (style or outline level), list items | `paragraph`, `heading` (editable) | yes: text, bold, italic, underline, strike; split, join, insert, remove | yes: text by range or match; whole paragraphs inserted or struck (p3b §3) | tracked and clean | a clause Word cannot track safely: `UnsupportedRange` with a reason (p3b §4) |
 | Run formatting of edited text | marks; run properties kept in XML | new text takes the run properties of the replaced text's first character; unchanged text keeps its runs | same | — | — |
 | Paragraph / heading type or level change | — | applies in the model | — | refused | `ExportUnsupported` `blockType` |
 | Simple tables (no merged cells, no row/cell revisions) | `tableCell` (editable) | cell text; insert/remove paragraphs inside a cell | yes | yes | structure changes, new tables: `ExportUnsupported` `table` |
@@ -41,6 +44,7 @@ proposals, preserved revisions by element, note and comment counts.
 |---|---|---|---|
 | Text insertions / deletions (`w:ins` / `w:del` around runs of text) in an ordinary paragraph | imported proposal (author, date, Word IDs) | accept, reject or leave open | tracked: open ones byte-identical, decided ones resolved by their own Word IDs only; clean: accepted content |
 | Inserted / deleted paragraph marks (`w:ins`/`w:del` in `w:pPr/w:rPr`) | editable paragraph; the mark under `revisions.preserved` | edit and propose its text; its text revisions are imported proposals. The mark itself is not decided in Doc; joining, splitting or removing the paragraph is `UnsupportedRange` (`paragraphMarkRevision`) | tracked: mark kept byte for byte and still decidable in Word on its own; clean: `ExportUnsupported` `preservedRevisions` |
+| A whole clause Doc wrote and nobody changed since | one imported proposal with `clause` | accept, reject or leave open | tracked: open ones byte-identical; clean: accepted content |
 | Moves (`w:moveFrom` / `w:moveTo`, also on a paragraph mark) | `locked:moveRevision` | none | tracked: kept verbatim; clean: `ExportUnsupported` `preservedRevisions` |
 | Formatting changes (`w:rPrChange`, `w:pPrChange`) | `locked:formatRevision` | none | as above |
 | Revisions around fields, notes or objects | `locked:revisionObject` | none | as above |
@@ -59,13 +63,22 @@ imported proposal (`revisionIds`) or under `preserved` by element name.
 * Word, the core and an independent resolver (docxkeun) all accept/reject them to the
   same text (gate `A-*`). Re-importing an export brings them back as imported proposals
   (gate `C-*`, the second-save loop).
-* Not supported: tracked moves, tracked formatting, tracked paragraph insertion or
-  deletion, comment editing (out of P2 scope).
+* A whole-clause proposal is `w:ins` or `w:del` on every run and paragraph mark of its
+  paragraphs (p3b §4). Accept and reject leave the neighbours unchanged and no empty
+  paragraph, checked by the gate's resolver, docxkeun and the core after re-import. Not opened in
+  desktop Word. LibreOffice 24.2 (reported, not gated) was compared with docxkeun on Accept All and
+  Reject All of the gate's 221 exports: 376 of 442 give the same paragraphs, styles and list labels.
+  56 of the rest are U02 and U06, whose untouched source files already differ. In 7 only blank
+  paragraphs differ, 1 is how a field is displayed, and in 2 (K4) a heading becomes body text when a
+  clause is tracked next to a paragraph mark another reviewer deleted.
+* Not supported: tracked moves, tracked formatting, comment editing.
 
 ## Typed refusals
 
 | Action | Code | `details` |
 |---|---|---|
+| An agent's direct edit or decision in review mode | `ReviewRequired` | `mode`, `reason` (`proposalOnly`, `humanDecision`, `mode`), `op`, `actor` |
+| Propose a clause Word cannot track safely | `UnsupportedRange` | `block`, `reason` (p3b §4) |
 | Edit or propose in a locked paragraph | `UnsupportedRange` | `block`, `reason` (lock reason) |
 | Join, split or remove a paragraph whose mark is a tracked change (either side of a join) | `UnsupportedRange` | `block`, `reason: "paragraphMarkRevision"` |
 | Edit or propose over a preserved inline leaf (field, note, image, …) | `UnsupportedRange` | `block`, `from`, `to` |
@@ -146,5 +159,5 @@ references; "Clean export" is what `exportDocx({ mode: "clean" })` returns untou
 | U18 hyperlinks | 2 (2 / 0) | – | – | – | 0 (0 IDs) | – | 0 fn, 0 en · 0 comments | ok |
 | U19 image | 2 (2 / 0) | – | image 1 | – | 0 (0 IDs) | – | 0 fn, 0 en · 0 comments | ok |
 
-Out of scope in P2/P2b: Worker/Durable Object host, CanvasView, PDF, tracked moves, tracked
+Out of scope in P2/P2b/P3b: Worker/Durable Object host, CanvasView, PDF, tracked moves, tracked
 formatting, comment editing, joining or splitting across a tracked paragraph mark.

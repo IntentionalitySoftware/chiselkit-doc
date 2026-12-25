@@ -9,6 +9,7 @@ async function paths(b: Bridge, w: Workerd, dir: string, withHost: boolean, fd: 
   const notes: string[] = [];
   const actor = { kind: "agent", id: M + "ACTORID", label: M + "LABEL" };
   const c = (d: string, role = "editor", over = {}) => ctx(d, "agent", role, { actor, ...over });
+  const person = (d: string) => c(d, "editor", { actor: { ...actor, kind: "person" } });
   const md = "# " + M + "UPLOAD heading\n\nThe " + M + "UPLOAD paragraph explains the service.\n\n![" + M + "FILE](" + M + "FILE.png)\n";
   const d = docId("logs");
   const calls: [string, unknown[]][] = [
@@ -31,10 +32,10 @@ async function paths(b: Bridge, w: Workerd, dir: string, withHost: boolean, fd: 
   if (withHost) {
     for (const m of ["apply", "propose", "view"]) await b.raw(m, [c(docId("fault-" + m)), {}]);
     await b.raw("open", [c(fd), { format: "docx", bytes: L1() }]);
-    await b.raw("apply", [c(fd), { requestId: 1, edits: [{ op: "replace", at: { match: "Canal Wharf" }, text: M + "TEXT" }] }]);
+    await b.raw("apply", [person(fd), { requestId: 1, edits: [{ op: "replace", at: { match: "Canal Wharf" }, text: M + "TEXT" }] }]);
     await b.raw("propose", [c(fd), { requestId: 2, at: { match: "Kingsway" }, text: M + "PROPOSAL", reason: M + "REASON" }]);
     await b.raw("view", [c(fd), {}]);
-    await b.raw("apply", [c(fd), { requestId: 3, edits: [{ op: "replace", at: { match: "Canal" }, text: M + "TEXT" }] }]);
+    await b.raw("apply", [person(fd), { requestId: 3, edits: [{ op: "replace", at: { match: "Canal" }, text: M + "TEXT" }] }]);
   }
   // EngineMismatch on a marker document, then destroy.
   await w.stop();

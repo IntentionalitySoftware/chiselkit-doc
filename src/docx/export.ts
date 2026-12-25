@@ -2,15 +2,19 @@ import type { Node } from "prosemirror-model";
 import { refuse } from "../errors.ts";
 import { IMPORTED } from "../limits.ts";
 import { canonical } from "../hash.ts";
-import { table } from "../model.ts";
+import { gapKey, placeOf, planClauses, type Clause } from "../clauses.ts";
+import { inlineFromJSON, table } from "../model.ts";
+import { schema } from "../schema.ts";
 import { inlineJSON, OBJECT, type Inline, type MarkJSON } from "../text.ts";
+import { clauseSum, SUM_ATTR } from "./clauses.ts";
 import { convertDocx, openPackage, type DocxSource } from "./import.ts";
 import { readParagraph, scanBody, type BodyItem, type PRead } from "./read.ts";
 import { entryData, readZip, spliceZip } from "./zip.ts";
 import { cloneTree, findAll, insertAfter, insertAt, insertBefore, isX, make, markDirty, parseXml, remove, rename, serialize, setAttr, textNode, unwrap, xkids, type XEl } from "./xtree.ts";
 import type { El } from "./xml.ts";
 
-export type ExportProposal = { id: string; status: string; stale: boolean; block: string; from: number; to: number; oldText: string; newText: string; author: string; createdAt: string; source: "core" | typeof IMPORTED; revisions: string[] };
+export type ExportProposal = { id: string; status: string; stale: boolean; block: string; from: number; to: number; oldText: string; newText: string; author: string; createdAt: string; source: "core" | typeof IMPORTED; revisions: string[]; clause?: Clause };
+type Insertion = Extract<Clause, { op: "insert" }>;
 export type ExportInput = { bytes: Uint8Array; source: DocxSource; base: Node; doc: Node; proposals: ExportProposal[]; mode: "tracked" | "clean" };
 
 const unsupported = (reason: string, blocks: string[], message: string): never => refuse("ExportUnsupported", message, { reason, blocks });
@@ -72,14 +76,34 @@ export async function exportDocx(inp: ExportInput): Promise<{ bytes: Uint8Array;
   }
 
   // How each imported revision is written: kept (pending, tracked, still anchored to that block), accepted or rejected.
-  const treatment = new Map<string, { how: "accept" | "reject" | "keep"; block: string }>();
+  const treatment = new Map<string, { how: "accept" | "reject" | "keep"; block: string; clause: boolean }>();
   for (const p of inp.proposals) {
     if (p.source !== IMPORTED) continue;
     const how = p.status === "accepted" ? "accept" : p.status === "pending" && mode === "tracked" ? "keep" : "reject";
-    for (const r of p.revisions) treatment.set(r, { how, block: p.block });
+    for (const r of p.revisions) treatment.set(r, { how, block: p.block, clause: !!p.clause });
   }
   const corePending = new Map<string, ExportProposal[]>();
-  if (mode === "tracked") for (const p of pending) if (p.source === "core") (corePending.get(p.block) ?? corePending.set(p.block, []).get(p.block)!).push(p);
+  if (mode === "tracked") for (const p of pending) if (p.source === "core" && !p.clause) (corePending.get(p.block) ?? corePending.set(p.block, []).get(p.block)!).push(p);
+
+  // Clauses (p3b §4): the paragraphs an insertion adds, where each open one goes and the marks that carry it.
+  const clauses = mode === "tracked" ? pending.filter((p) => p.clause) : [];
+  const plan = planClauses(doc, source, clauses);
+  if (plan.blocked.size) unsupported("clauseBoundary", [...plan.blocked.values()].map((x) => x.block), "an open clause has no paragraph mark left to carry it; decide it, or propose it again");
+  const ownClauses = new Map(clauses.filter((p) => p.source === "core").map((p) => [p.id, p]));
+  const strikes = new Map<string, ExportProposal>();
+  const insertions = new Map<string, ExportProposal[]>();
+  for (const p of clauses) {
+    const at = placeOf(doc, p)!;
+    if (p.clause!.op === "strike") { if (ownClauses.has(p.id)) for (const id of p.clause!.blocks) strikes.set(id, p); continue; }
+    const key = gapKey(at.parent, at.index);
+    const list = insertions.get(key) ?? insertions.set(key, []).get(key)!;
+    if (p.clause!.side === "after") list.splice(list.filter((x) => (x.clause as Insertion).side === "after").length, 0, p); else list.push(p);
+  }
+  const added = new Set<string>();
+  for (const p of inp.proposals) if (p.clause?.op === "insert") for (const b of p.clause.blocks) {
+    if (typeof b.attrs.src === "number") baseBySrc.set(b.attrs.src, schema.nodes[b.type].create({ ...b.attrs, id: b.id }));
+    else added.add(b.id);
+  }
 
   const phOwner: string[] = [];
   const placeholder = (proposal: string) => { phOwner.push(proposal); return PH + (phOwner.length - 1) + PH; };
@@ -271,15 +295,70 @@ export async function exportDocx(inp: ExportInput): Promise<{ bytes: Uint8Array;
     else { splitAt(P, p.from); place(P, p.from, [ins], link, p.block); }
   }
 
+  const revisionOf = (p: ExportProposal) => ({ "w:id": placeholder(p.id), "w:author": p.author, "w:date": p.createdAt });
+
+  /** Track a paragraph's own mark (w:pPr/w:rPr). */
+  function trackMark(P: XEl, name: "w:ins" | "w:del", p: ExportProposal) {
+    let pPr = xchild(P, "w:pPr");
+    if (!pPr) insertAt(P, 0, [pPr = make("w:pPr")]);
+    let rPr = xchild(pPr, "w:rPr");
+    if (!rPr) {
+      rPr = make("w:rPr");
+      const after = xkids(pPr).find((c) => c.name === "w:sectPr" || c.name === "w:pPrChange");
+      if (after) insertBefore(after, [rPr]); else insertAt(pPr, pPr.children.length, [rPr]);
+    }
+    insertAt(rPr, 0, [make(name, revisionOf(p))]);
+  }
+  /** Make a tracked mark an ordinary one again. */
+  function clearMark(rv: XEl) {
+    const rPr = rv.parent!, pPr = rPr.parent!;
+    remove(rv);
+    if (xkids(rPr).length) return;
+    remove(rPr);
+    if (!xkids(pPr).length) remove(pPr);
+  }
+
+  function strikeRuns(P: XEl, p: ExportProposal) {
+    let del: XEl | null = null;
+    for (const run of findAll(P, "w:r")) {
+      const up = run.parent!;
+      const joined: boolean = !!del && del.parent === up && up.children[up.children.indexOf(run) - 1] === del;
+      if (!joined) { del = make("w:del", revisionOf(p)); insertBefore(run, [del]); }
+      remove(run);
+      insertAt(del!, del!.children.length, [run]);
+      for (const t of findAll(run, "w:t")) rename(t, "w:delText");
+    }
+  }
+
+  /** Open text proposals, a struck clause's runs and the mark a clause tracks. */
+  function finish(P: XEl, n: Node): string {
+    const block = n.attrs.id as string;
+    for (const p of [...(corePending.get(block) ?? [])].sort((x, y) => y.from - x.from)) applyProposal(P, p);
+    const mark = plan.marks.get(block);
+    const owner = mark && ownClauses.get(mark.proposal);
+    if (owner) trackMark(P, mark!.kind === "insert" ? "w:ins" : "w:del", owner);
+    const strike = strikes.get(block);
+    if (strike) {
+      strikeRuns(P, strike);
+      setAttr(P, SUM_ATTR.strike, clauseSum("strike", strike.author, strike.createdAt, strike.oldText));
+    }
+    return serialize(P);
+  }
+
   function paragraphXml(n: Node, srcP: XEl, derived: boolean): string {
     const block = n.attrs.id as string;
     const P = cloneTree(srcP, null);
     for (const rv of [...findAll(P, "w:ins"), ...findAll(P, "w:del")]) {
       let inProps = false;
       for (let e = rv.parent; e && e !== P; e = e.parent) if (e.name.endsWith("Pr")) inProps = true;
-      if (inProps || !rv.parent) continue;
+      if (!rv.parent) continue;
       const t = treatment.get(rv.attrs["w:id"] ?? "");
-      if (!t) continue;
+      if (t?.clause) {
+        if (t.how === "keep" && !derived) continue;
+        if (rv.name === "w:del" && P.attrs[SUM_ATTR.strike] !== undefined) setAttr(P, SUM_ATTR.strike, null);
+        if (inProps) { clearMark(rv); continue; }
+      }
+      if (inProps || !t) continue;
       const how = t.how === "keep" && t.block !== block ? "reject" : t.how;
       if (how === "keep") continue;
       const isIns = rv.name === "w:ins";
@@ -303,8 +382,7 @@ export async function exportDocx(inp: ExportInput): Promise<{ bytes: Uint8Array;
       const [a, b, c, d] = hunks[h];
       applyHunk(P, a, b, sliceInline(target, c, d), block);
     }
-    for (const p of [...(corePending.get(block) ?? [])].sort((x, y) => y.from - x.from)) applyProposal(P, p);
-    return serialize(P);
+    return finish(P, n);
   }
 
   function templateFor(n: Node, siblings: readonly Node[], index: number): XEl | null {
@@ -320,28 +398,68 @@ export async function exportDocx(inp: ExportInput): Promise<{ bytes: Uint8Array;
   }
 
   function newParagraphXml(n: Node, siblings: readonly Node[], index: number): string {
-    const block = n.attrs.id as string;
     const heading = n.type.name === "heading";
     const tplP = templateFor(n, siblings, index);
-    if (heading && !tplP) unsupported("blockType", [block], "no heading of this level whose style could be copied");
-    const children: XEl[] = [];
-    const pPr = xchild(tplP, "w:pPr");
+    if (heading && !tplP) unsupported("blockType", [n.attrs.id], "no heading of this level whose style could be copied");
     let firstRPr: XEl | null = null;
     if (tplP) {
       const tr = read(tplP, rels);
       for (let i = 0; i < tr.text.length && !firstRPr; i++) if (tr.refs[i]) firstRPr = xchild((tr.refs[i]!.node as unknown as XEl).parent, "w:rPr") ?? null;
     }
+    return finish(buildParagraph(n, tplP, firstRPr, heading), n);
+  }
+
+  /** A new paragraph with a template's paragraph properties and one run format. */
+  function buildParagraph(n: Node, tplP: XEl | null, rPr: XEl | null, numbered: boolean): XEl {
+    const children: XEl[] = [];
+    const pPr = xchild(tplP, "w:pPr");
     if (pPr) {
       const copy = cloneTree(pPr);
-      for (const name of ["w:sectPr", "w:pPrChange", "w:rPrChange", "w:ins", "w:del", "w:moveFrom", "w:moveTo", ...(heading ? [] : ["w:numPr"])]) for (const x of findAll(copy, name)) remove(x);
+      for (const name of ["w:sectPr", "w:pPrChange", "w:rPrChange", "w:ins", "w:del", "w:moveFrom", "w:moveTo", ...(numbered ? [] : ["w:numPr"])]) for (const x of findAll(copy, name)) remove(x);
       children.push(copy);
     }
     const P = make("w:p", {}, children);
-    const { runs, link } = buildRuns(inlineJSON(n), firstRPr ? cloneTree(firstRPr) : null, block);
-    if (link !== null) unsupported("link", [block], "new links cannot be written to DOCX");
+    const { runs, link } = buildRuns(inlineJSON(n), rPr ? cloneTree(rPr) : null, n.attrs.id);
+    if (link !== null) unsupported("link", [n.attrs.id], "new links cannot be written to DOCX");
     insertAt(P, P.children.length, runs);
-    for (const p of [...(corePending.get(block) ?? [])].sort((x, y) => y.from - x.from)) applyProposal(P, p);
-    return serialize(P);
+    return P;
+  }
+
+  /** The run format a clause paragraph takes from the paragraph it is like: its first character's outside links. */
+  function formatOf(tplP: XEl): XEl | null {
+    const r = read(tplP, rels);
+    const inLink = (run: XEl) => { for (let e = run.parent; e && e !== tplP; e = e.parent) if (e.name === "w:hyperlink") return true; return false; };
+    const accepted = r.refs.flatMap((x) => { const run = x && (x.node as unknown as XEl).parent; return run && run.name === "w:r" ? [run] : []; });
+    const run = [...accepted, ...findAll(tplP, "w:r").filter((x) => xchild(x, "w:t"))].find((x) => !inLink(x));
+    if (run) return xchild(run, "w:rPr") ?? null;
+    const mark = xchild(xchild(tplP, "w:pPr"), "w:rPr");
+    if (!mark) return null;
+    const copy = cloneTree(mark);
+    for (const x of xkids(copy)) if (/^w:(ins|del|moveFrom|moveTo|rPrChange)$/.test(x.name)) remove(x);
+    return copy;
+  }
+  const likeParagraph = (n: Node) => {
+    const tplP = srcEl[n.attrs.like as number];
+    const P = buildParagraph(n, tplP, formatOf(tplP), true);
+    const pPr = xchild(P, "w:pPr"), mark = xchild(pPr, "w:rPr");
+    if (mark && !xkids(mark).length) remove(mark);
+    if (pPr && !xkids(pPr).length) remove(pPr);
+    return P;
+  };
+
+  /** An open insertion's paragraphs: text and mark inside w:ins (p3b §4). */
+  function insertionXml(p: ExportProposal): string {
+    const blocks = (p.clause as Insertion).blocks;
+    return blocks.map((b, i) => {
+      const P = likeParagraph(schema.nodes[b.type].create({ ...b.attrs, id: b.id }, inlineFromJSON(b.content, false, "clause")));
+      if (!(plan.previous.has(p.id) && i === blocks.length - 1)) trackMark(P, "w:ins", p);
+      const runs = xkids(P).filter((x) => x.name !== "w:pPr");
+      const ins = make("w:ins", revisionOf(p));
+      insertBefore(runs[0], [ins]);
+      for (const run of runs) { remove(run); insertAt(ins, ins.children.length, [run]); }
+      setAttr(P, SUM_ATTR.insert, clauseSum("insert", p.author, p.createdAt, p.newText));
+      return serialize(P);
+    }).join("");
   }
 
   // ---- structure ------------------------------------------------------------------------------
@@ -369,7 +487,8 @@ export async function exportDocx(inp: ExportInput): Promise<{ bytes: Uint8Array;
     }
     const like = n.attrs.like as number | null;
     let out: string;
-    if (like !== null && srcEl[like] && baseBySrc.get(like)) {
+    if (like !== null && added.has(block)) out = finish(likeParagraph(n), n);
+    else if (like !== null && srcEl[like] && baseBySrc.get(like)) {
       const b = baseBySrc.get(like)!;
       if (b.type !== n.type || (n.type.name === "heading" && b.attrs.level !== n.attrs.level)) unsupported("blockType", [block], "changing a paragraph's type or level is not written to DOCX");
       out = paragraphXml(n, srcEl[like], true);
@@ -377,10 +496,23 @@ export async function exportDocx(inp: ExportInput): Promise<{ bytes: Uint8Array;
     add(last.end, last.end, out, 0);
   }
 
-  function container(children: readonly Node[], name: string, firstStart: number, origEls: XEl[], indexOf: (k: number) => number, bodyLevel: boolean) {
+  function container(children: readonly Node[], name: string, firstStart: number, origEls: XEl[], indexOf: (k: number) => number, bodyLevel: boolean, parent: string | null) {
     const last = { end: firstStart, idx: -1 };
     let opaque = 0;
+    const insertionsAt = (i: number) => {
+      for (const p of insertions.get(gapKey(parent, i)) ?? []) {
+        if (ownClauses.has(p.id)) { add(last.end, last.end, insertionXml(p), 0); continue; }
+        for (const b of (p.clause as Insertion).blocks) {
+          const k = b.attrs.src as number, idx = indexOf(k);
+          if (source.containers[k] !== name || idx <= last.idx) unsupported("clauseBoundary", [p.block], "content moved around an open clause cannot be written to DOCX");
+          keep.add(srcEl[k]);
+          last.end = srcEl[k].end;
+          last.idx = idx;
+        }
+      }
+    };
     children.forEach((n, i) => {
+      insertionsAt(i);
       const block = n.attrs.id as string;
       if (n.type.name === "paragraph" || n.type.name === "heading") return textblockAt(n, children, i, name, last, indexOf);
       if (!bodyLevel) return unsupported("blockType", [block], n.type.name + " cannot be written inside a table cell");
@@ -409,7 +541,7 @@ export async function exportDocx(inp: ExportInput): Promise<{ bytes: Uint8Array;
           const kids: Node[] = [];
           cell.forEach((c) => kids.push(c));
           const firstSrc = srcEl.indexOf(paras[0]);
-          container(kids, "t" + t + "/" + ri + "/" + ci, paras[0].start, paras, (k) => k - firstSrc, false);
+          container(kids, "t" + t + "/" + ri + "/" + ci, paras[0].start, paras, (k) => k - firstSrc, false, cell.attrs.id);
           for (const p of paras) if (!keep.has(p)) add(p.start, p.end, "", 1);
         }));
         last.end = orig.el.end;
@@ -418,13 +550,14 @@ export async function exportDocx(inp: ExportInput): Promise<{ bytes: Uint8Array;
       }
       return unsupported("blockType", [block], n.type.name + " blocks cannot be written to DOCX");
     });
+    insertionsAt(children.length);
     void origEls;
   }
 
   const top: Node[] = [];
   doc.forEach((c) => top.push(c));
   const firstStart = items.length ? items[0].el.start : body.openEnd;
-  container(top, "body", firstStart, items.map((x) => x.el), (k) => bodyIndex.get("p" + k) ?? -1, true);
+  container(top, "body", firstStart, items.map((x) => x.el), (k) => bodyIndex.get("p" + k) ?? -1, true, null);
   for (const it of items) if (!keep.has(it.el)) add(it.el.start, it.el.end, "", 1);
   const annotated = srcEl.flatMap((el, i) => (!keep.has(el) && ANNOTATIONS.some((n) => findAll(el, n).length) ? [(baseBySrc.get(i)?.attrs.id as string) ?? ""] : []));
   if (annotated.length) unsupported("annotation", annotated, "removing or joining away a paragraph that holds a comment anchor cannot be written to DOCX");
@@ -571,10 +704,13 @@ async function verify(out: Uint8Array, inp: ExportInput) {
   for (let i = 0; i < mine.length; i++) {
     if (canonical(inlineJSON(ti.info.get(mine[i])!.node)) !== canonical(inlineJSON(tb.info.get(theirs[i])!.node))) mismatch("text or marks", mine[i]);
   }
-  const want = inp.mode === "tracked"
-    ? inp.proposals.filter((p) => p.status === "pending").map((p) => [mine.indexOf(p.block), p.from, p.to, p.oldText, p.newText])
-    : [];
-  const got = back.proposals.map((p) => [theirs.indexOf(p.block), p.from, p.to, p.oldText, p.newText]);
+  const record = (doc: Node, order: string[]) => (p: { block: string; from: number; to: number; oldText: string; newText: string; clause?: Clause }) => {
+    if (!p.clause) return [order.indexOf(p.block), p.from, p.to, p.oldText, p.newText];
+    const at = placeOf(doc, p)!;
+    return [p.clause.op, at.parent === null ? -1 : table(doc).order.indexOf(at.parent), at.index, at.count, p.oldText, p.clause.op === "insert" ? p.clause.blocks.map((b) => [b.type, b.attrs.level ?? null, b.content]) : null];
+  };
+  const want = inp.mode === "tracked" ? inp.proposals.filter((p) => p.status === "pending").map(record(inp.doc, mine)) : [];
+  const got = back.proposals.map(record(back.doc, theirs));
   const sort = (l: unknown[][]) => l.map((x) => canonical(x)).sort();
   if (canonical(sort(want)) !== canonical(sort(got))) mismatch("open proposals");
 }

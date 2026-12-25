@@ -22,9 +22,12 @@ export const LIMITS = {
   quoteChars: 40,
   outlineTextChars: 80,
   capabilityBlocks: 20,
+  maxClauseBlocks: 500,
 } as const;
 
-export const RELEASE = "chiselkit-doc/p1";
+export const RELEASE = "chiselkit-doc/p3b";
+/** The release before review mode: its logs and snapshots record no mode and stay in edit (p3b §1). */
+export const RELEASE_BEFORE_MODES = "chiselkit-doc/p1";
 /** The `source` of a proposal that came from a DOCX revision. */
 export const IMPORTED = `import` as const;
 export const SNAPSHOT_FORMAT = "chiselkit-doc/snapshot@1";

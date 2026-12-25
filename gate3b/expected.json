@@ -1,0 +1,895 @@
+{
+ "about": "Expected outcomes for the P3b gate, computed by gate3b/build-expected.ts from the frozen corpus and gate3b/fixtures.json with the gate's own reader. 'source' is also what rejecting must give. Never edited to fit a candidate.",
+ "files": {
+  "K1": {
+   "file": "gate2/corpus/K1-services-agreement.docx",
+   "insert": {
+    "at": 12,
+    "blocks": [
+     {
+      "text": "Audit rights",
+      "like": 10
+     },
+     {
+      "text": "The Client may audit the Supplier's records relating to the Services once per calendar year on ten business days' written notice.",
+      "like": 11
+     }
+    ],
+    "anchor": 11
+   },
+   "strike": {
+    "from": 12,
+    "to": 13
+   },
+   "second": {
+    "from": 9,
+    "to": 9
+   },
+   "source": {
+    "paragraphs": 15,
+    "sha256": "32959904a5838a0dfc8bb4474bc07fba4bb61e7b931d0b93502ce5d2fc7b2b9c",
+    "window": [
+     "Neither party is liable for indirect or consequential loss, ",
+     "Term and termination",
+     "Either party may terminate this agreement on sixty days' wri",
+     "Signed for the Supplier: ________________    Signed for the "
+    ]
+   },
+   "inserted": {
+    "paragraphs": 17,
+    "sha256": "b724a65396bdb20995d7f2c383baf8d2ec5029442f8392bfa7ea86aa1288e8aa",
+    "window": [
+     "Neither party is liable for indirect or consequential loss, ",
+     "Audit rights",
+     "The Client may audit the Supplier's records relating to the ",
+     "Term and termination",
+     "Either party may terminate this agreement on sixty days' wri"
+    ]
+   },
+   "struck": {
+    "paragraphs": 13,
+    "sha256": "9cec373f825d6904f6b848d6a5883a4fc75a3b7c417cbde0c976d64b47ade8b0",
+    "window": [
+     "Neither party is liable for indirect or consequential loss, ",
+     "Signed for the Supplier: ________________    Signed for the "
+    ]
+   },
+   "both": {
+    "paragraphs": 15,
+    "sha256": "08b6a2313a56ba69533624eb19b060bb6acaac8b179ca69bc6c79dc896e89a60",
+    "window": [
+     "Neither party is liable for indirect or consequential loss, ",
+     "Audit rights",
+     "The Client may audit the Supplier's records relating to the ",
+     "Signed for the Supplier: ________________    Signed for the "
+    ]
+   },
+   "afterSecond": {
+    "paragraphs": 16,
+    "sha256": "42ba527fc854e45a4220669ed67a873906e62808b692c432261a520e807387cb",
+    "window": [
+     "Each party shall keep the other party's confidential informa",
+     "Liability",
+     "Neither party is liable for indirect or consequential loss, ",
+     "Audit rights",
+     "The Client may audit the Supplier's records relating to the "
+    ]
+   }
+  },
+  "K2": {
+   "file": "gate2/corpus/K2-nda-table-revision.docx",
+   "insert": {
+    "at": 15,
+    "blocks": [
+     {
+      "text": "Return of materials",
+      "like": 13
+     },
+     {
+      "text": "On request, the Recipient shall return or destroy all confidential information within ten days.",
+      "like": 14
+     }
+    ],
+    "anchor": 15
+   },
+   "strike": {
+    "from": 13,
+    "to": 14
+   },
+   "second": {
+    "from": 17,
+    "to": 18
+   },
+   "source": {
+    "paragraphs": 17,
+    "sha256": "73862553f5ece60ec695d7358c9936ccb8b239bb35ea37b52dfcd2f207c2fab4",
+    "window": [
+     "This agreement lasts two years from the date of the last sig",
+     "Governing law",
+     "This agreement is governed by the laws of the State of Orego"
+    ]
+   },
+   "inserted": {
+    "paragraphs": 19,
+    "sha256": "e454c2660bb3fabf668a213a2cbf0e8a7ad212dbf7b9108ecfd4fa5cde1b172b",
+    "window": [
+     "This agreement lasts two years from the date of the last sig",
+     "Return of materials",
+     "On request, the Recipient shall return or destroy all confid",
+     "Governing law",
+     "This agreement is governed by the laws of the State of Orego"
+    ]
+   },
+   "struck": {
+    "paragraphs": 15,
+    "sha256": "d081df732bd45c31073d05f0c524226cf2e5cfe7b4a47186b6e5e0b6b9fd9722",
+    "window": [
+     "Requests under data protection law may be sent through the D",
+     "Governing law",
+     "This agreement is governed by the laws of the State of Orego"
+    ]
+   },
+   "both": {
+    "paragraphs": 17,
+    "sha256": "ad259c6f666819c558355e130fef1bd1a8979eb7b3b82635557f1bb4c29cf14f",
+    "window": [
+     "Requests under data protection law may be sent through the D",
+     "Return of materials",
+     "On request, the Recipient shall return or destroy all confid",
+     "Governing law",
+     "This agreement is governed by the laws of the State of Orego"
+    ]
+   },
+   "afterSecond": {
+    "paragraphs": 17,
+    "sha256": "dfce363211649c72209c0958375a40739767ad5ee85da2fa778382a37a236d28",
+    "window": [
+     "On request, the Recipient shall return or destroy all confid"
+    ]
+   }
+  },
+  "K3": {
+   "file": "gate2/corpus/K3-quarterly-report.docx",
+   "insert": {
+    "at": 23,
+    "blocks": [
+     {
+      "text": "Hire a regional manager for the South",
+      "like": 22
+     }
+    ],
+    "anchor": 22
+   },
+   "strike": {
+    "from": 22,
+    "to": 22
+   },
+   "second": {
+    "from": 4,
+    "to": 4
+   },
+   "source": {
+    "paragraphs": 24,
+    "sha256": "d52d0d447ebed4ed72cbc499365007cccfc3dd1dd57dbf95e0a6659becb1e644",
+    "window": [
+     "Renew the two South contracts",
+     "Review pricing for small accounts"
+    ]
+   },
+   "inserted": {
+    "paragraphs": 25,
+    "sha256": "5faac1494b56ed42a6a46b4b64f6152694e653ba1eef41e2ce959e6002f363e1",
+    "window": [
+     "Renew the two South contracts",
+     "Hire a regional manager for the South",
+     "Review pricing for small accounts"
+    ]
+   },
+   "struck": {
+    "paragraphs": 23,
+    "sha256": "7ae3bdc47e6bb2a7affe439f9de107c4d3feccf7d218d61a9e9919051796adcf",
+    "window": [
+     "Expand the West sales team",
+     "Review pricing for small accounts"
+    ]
+   },
+   "both": {
+    "paragraphs": 24,
+    "sha256": "c9787ef7c0f9e982dc6f0579be4e430ee7e8bc7fd9fa5c1a74d89a9cbe712481",
+    "window": [
+     "Expand the West sales team",
+     "Hire a regional manager for the South",
+     "Review pricing for small accounts"
+    ]
+   },
+   "afterSecond": {
+    "paragraphs": 24,
+    "sha256": "ddb306a7fca7b352a16a0cae9245f46bc2743894265e5e36d8a3cf14c233bc2e",
+    "window": [
+     "Revenue grew 5% over the quarter, led by the West region. Op",
+     "Regional results",
+     "Region",
+     "Q3 revenue",
+     "Change"
+    ]
+   }
+  },
+  "K4": {
+   "file": "gate2/corpus/K4-consulting-comment-range.docx",
+   "insert": {
+    "at": 4,
+    "blocks": [
+     {
+      "text": "The Consultant will provide a draft of the report ten days before the workshop.",
+      "like": 3
+     }
+    ],
+    "anchor": 3
+   },
+   "strike": {
+    "from": 7,
+    "to": 8
+   },
+   "second": {
+    "from": 7,
+    "to": 7
+   },
+   "source": {
+    "paragraphs": 9,
+    "sha256": "28f99a2d65bfcc4a1fb6572568649f6855429162060bfb3289aabf2a193ce11b",
+    "window": [
+     "Deliverables are a written report and one workshop for up to",
+     "Fees",
+     "The fee is a fixed $18,000, payable in two equal instalments",
+     "The first instalment is due on signature and the second on d",
+     "Expenses"
+    ]
+   },
+   "inserted": {
+    "paragraphs": 10,
+    "sha256": "84f349e919d2530d3087de9fccf095ebcd0816f58d9b21b6e3b90517178ad6bc",
+    "window": [
+     "Deliverables are a written report and one workshop for up to",
+     "The Consultant will provide a draft of the report ten days b",
+     "Fees",
+     "The fee is a fixed $18,000, payable in two equal instalments",
+     "The first instalment is due on signature and the second on d"
+    ]
+   },
+   "struck": {
+    "paragraphs": 7,
+    "sha256": "65f8e66444cc54ed83d8afe52037d5b40680720a924b374ab8127a6cecee1a9b",
+    "window": [
+     "The first instalment is due on signature and the second on d"
+    ]
+   },
+   "both": {
+    "paragraphs": 8,
+    "sha256": "257adca8b650f9093fc8eac9e0a064ac24ebb368641903fd1761b7ff23c09f88",
+    "window": [
+     "Deliverables are a written report and one workshop for up to",
+     "The Consultant will provide a draft of the report ten days b",
+     "Fees",
+     "The fee is a fixed $18,000, payable in two equal instalments",
+     "The first instalment is due on signature and the second on d"
+    ]
+   },
+   "afterSecond": {
+    "paragraphs": 9,
+    "sha256": "514bc8099bf966badfbe0807d6deaaba6b43061005ade87b224a89879ddeb4bf",
+    "window": [
+     "The fee is a fixed $18,000, payable in two equal instalments",
+     "Expenses",
+     "Pre-approved travel expenses are reimbursed at cost within t"
+    ]
+   }
+  },
+  "K5": {
+   "file": "gate2/corpus/K5-memo-links-bookmarks.docx",
+   "insert": {
+    "at": 7,
+    "blocks": [
+     {
+      "text": "Confirm holiday cover with your line manager.",
+      "like": 6
+     },
+     {
+      "text": "Close out overdue actions from October.",
+      "like": 6
+     }
+    ],
+    "anchor": 6
+   },
+   "strike": {
+    "from": 5,
+    "to": 5
+   },
+   "second": {
+    "from": 11,
+    "to": 11
+   },
+   "source": {
+    "paragraphs": 11,
+    "sha256": "489792c38797705690b43109e1c51372f78750566ca635fcb0e43a28044db6cf",
+    "window": [
+     "Update the risk register before the steering meeting.",
+     "Read the new travel policy at the policy library.",
+     "The steering meeting moves to Room 4B from next week.",
+     "Appendix",
+     "Actions are listed on page 1 of this memo."
+    ]
+   },
+   "inserted": {
+    "paragraphs": 13,
+    "sha256": "a2ae063b349033f25f143cf92f696883f5137dc43d6f1cb28921ec3e93d0f373",
+    "window": [
+     "Update the risk register before the steering meeting.",
+     "Confirm holiday cover with your line manager.",
+     "Close out overdue actions from October.",
+     "Read the new travel policy at the policy library.",
+     "The steering meeting moves to Room 4B from next week."
+    ]
+   },
+   "struck": {
+    "paragraphs": 10,
+    "sha256": "7ba19f5b118cc286bcc6a30fc3b2b1ff1f71d3750647be9b54d87a44ae627ac2",
+    "window": [
+     "Actions this week",
+     "Update the risk register before the steering meeting.",
+     "Read the new travel policy at the policy library.",
+     "The steering meeting moves to Room 4B from next week.",
+     "Appendix"
+    ]
+   },
+   "both": {
+    "paragraphs": 12,
+    "sha256": "c8dd5bf564c4e5adacf4eb82f35a6caf12269082d10b0f3e4dc9c9663aef5f2f",
+    "window": [
+     "Actions this week",
+     "Update the risk register before the steering meeting.",
+     "Confirm holiday cover with your line manager.",
+     "Close out overdue actions from October.",
+     "Read the new travel policy at the policy library."
+    ]
+   },
+   "afterSecond": {
+    "paragraphs": 12,
+    "sha256": "5c2e985e0d2821ba9d59f29565b8a8476e72e67c8a27cd1a1fd0a5b181a5dfce",
+    "window": [
+     "The steering meeting moves to Room 4B from next week.",
+     "Actions are listed on page 1 of this memo."
+    ]
+   }
+  },
+  "U02": {
+   "file": "gate2/corpus/U02-lab-procedure-revisions.docx",
+   "insert": {
+    "at": 47,
+    "blocks": [
+     {
+      "text": "Record the retention time of each peak in the instrument log.",
+      "like": 46
+     }
+    ],
+    "anchor": 46
+   },
+   "strike": {
+    "from": 46,
+    "to": 46
+   },
+   "second": {
+    "from": 21,
+    "to": 21
+   },
+   "source": {
+    "paragraphs": 231,
+    "sha256": "9478e2d7d76c979a2e4b79dd929f1188aa30b6f361cc1a9b2b041ed62427c0b1",
+    "window": [
+     "peak is about 29.39 min. The relative retention time are giv",
+     "",
+     "",
+     "",
+     ""
+    ]
+   },
+   "inserted": {
+    "paragraphs": 232,
+    "sha256": "5e5fcba4a150b9a4f51ee1c83bc844effb3b29337330234291deef9cc14a5704",
+    "window": [
+     "peak is about 29.39 min. The relative retention time are giv",
+     "Record the retention time of each peak in the instrument log",
+     "",
+     "",
+     ""
+    ]
+   },
+   "struck": {
+    "paragraphs": 230,
+    "sha256": "936d92e2c087bdc68a7494b586bd0dd40a27673eedd691ddfeda9904320dfe9e",
+    "window": [
+     "",
+     "",
+     "",
+     "",
+     ""
+    ]
+   },
+   "both": {
+    "paragraphs": 231,
+    "sha256": "367d20fde8165ed79ae2e987042feed0b36798390a938d6cd072585c2f4698c2",
+    "window": [
+     "",
+     "Record the retention time of each peak in the instrument log",
+     "",
+     "",
+     ""
+    ]
+   },
+   "afterSecond": {
+    "paragraphs": 231,
+    "sha256": "1abc1515cf7a9237a77229d6e2f8c1350f7d890214dd9671877b1e3bc6f40566",
+    "window": [
+     "",
+     "",
+     "",
+     "",
+     ""
+    ]
+   }
+  },
+  "U06": {
+   "file": "gate2/corpus/U06-arabic-rtl-revisions.docx",
+   "insert": {
+    "at": 22,
+    "blocks": [
+     {
+      "text": "تنطبق هذه الأحكام على جميع الإدارات المعنية.",
+      "like": 21
+     }
+    ],
+    "anchor": 21
+   },
+   "strike": {
+    "from": 21,
+    "to": 21
+   },
+   "second": {
+    "from": 23,
+    "to": 23
+   },
+   "source": {
+    "paragraphs": 118,
+    "sha256": "49ac4155fdef9b7e1b7e948c460e63e809be48207ff7503836a1d3398587d5a4",
+    "window": [
+     "وبالنسبة لكلتا الحالتين المتعلقتين بالقدرة المشعة المكافئة ا",
+     "ويفترض أن تعالج مسائل المواءمة بين الخدمة RNSS والخدمة AM(R)",
+     "وعلى هذا الأساس يستنتج أنه ينبغي تعديل القرار 417 (WRC‑07) م",
+     "أ )\tإدخال وسائل تشغيلية وتقنية لتسهيل التشارك بين الأنظمة AM",
+     "ب)\tوإدخال حدود للقدرة المشعة المكافئة المتناحية على الأنظمة "
+    ]
+   },
+   "inserted": {
+    "paragraphs": 119,
+    "sha256": "efb419278264d27eced2310eb97ebed862b614078799b172325a1645c2ba084f",
+    "window": [
+     "وبالنسبة لكلتا الحالتين المتعلقتين بالقدرة المشعة المكافئة ا",
+     "تنطبق هذه الأحكام على جميع الإدارات المعنية.",
+     "ويفترض أن تعالج مسائل المواءمة بين الخدمة RNSS والخدمة AM(R)",
+     "وعلى هذا الأساس يستنتج أنه ينبغي تعديل القرار 417 (WRC‑07) م",
+     "أ )\tإدخال وسائل تشغيلية وتقنية لتسهيل التشارك بين الأنظمة AM"
+    ]
+   },
+   "struck": {
+    "paragraphs": 117,
+    "sha256": "4d9376fb42a13c4da82a7f67004c0bd9e131c0c62ab57b42df94c6d22e442b74",
+    "window": [
+     "وعلاوة على ذلك، حدد التقرير ITU‑R M.[AM(R)S_1GHz_SHARING] ال",
+     "ويفترض أن تعالج مسائل المواءمة بين الخدمة RNSS والخدمة AM(R)",
+     "وعلى هذا الأساس يستنتج أنه ينبغي تعديل القرار 417 (WRC‑07) م",
+     "أ )\tإدخال وسائل تشغيلية وتقنية لتسهيل التشارك بين الأنظمة AM",
+     "ب)\tوإدخال حدود للقدرة المشعة المكافئة المتناحية على الأنظمة "
+    ]
+   },
+   "both": {
+    "paragraphs": 118,
+    "sha256": "763aa78ac60e0460161636919931fa8483a2e7991b22b063ad55c2cad10b9acb",
+    "window": [
+     "وعلاوة على ذلك، حدد التقرير ITU‑R M.[AM(R)S_1GHz_SHARING] ال",
+     "تنطبق هذه الأحكام على جميع الإدارات المعنية.",
+     "ويفترض أن تعالج مسائل المواءمة بين الخدمة RNSS والخدمة AM(R)",
+     "وعلى هذا الأساس يستنتج أنه ينبغي تعديل القرار 417 (WRC‑07) م",
+     "أ )\tإدخال وسائل تشغيلية وتقنية لتسهيل التشارك بين الأنظمة AM"
+    ]
+   },
+   "afterSecond": {
+    "paragraphs": 118,
+    "sha256": "04b72571dc4977e82503fff71469fc50c4184647506a6e6b92e3f041025e097c",
+    "window": [
+     "تنطبق هذه الأحكام على جميع الإدارات المعنية.",
+     "وعلى هذا الأساس يستنتج أنه ينبغي تعديل القرار 417 (WRC‑07) م",
+     "أ )\tإدخال وسائل تشغيلية وتقنية لتسهيل التشارك بين الأنظمة AM",
+     "ب)\tوإدخال حدود للقدرة المشعة المكافئة المتناحية على الأنظمة ",
+     "المقترحات"
+    ]
+   }
+  },
+  "U07": {
+   "file": "gate2/corpus/U07-team-operating-agreement.docx",
+   "insert": {
+    "at": 23,
+    "blocks": [
+     {
+      "text": "The chair may defer a decision once.",
+      "like": 22
+     }
+    ],
+    "anchor": 22
+   },
+   "strike": {
+    "from": 23,
+    "to": 23
+   },
+   "second": {
+    "from": 22,
+    "to": 22
+   },
+   "source": {
+    "paragraphs": 64,
+    "sha256": "d2c9ff35cf95177402d65307cbf5f673c5481b28cfa93afb39ad01bd01e9d08a",
+    "window": [
+     "Members may abstain from voting.",
+     "No decision is made if there are any thumbs-down votes.",
+     "Meeting minutes will document the decisions made. If you hav",
+     "Meetings",
+     "[So much project work and decision-making happens during mee"
+    ]
+   },
+   "inserted": {
+    "paragraphs": 65,
+    "sha256": "688fb83dd7269dd95fe4fedd7a146298026a06370df0025c9d468aa61180d05e",
+    "window": [
+     "Members may abstain from voting.",
+     "The chair may defer a decision once.",
+     "No decision is made if there are any thumbs-down votes.",
+     "Meeting minutes will document the decisions made. If you hav",
+     "Meetings"
+    ]
+   },
+   "struck": {
+    "paragraphs": 63,
+    "sha256": "ea99fc1aa46b7d032acfae642356ca4ab3590a2af1d154dcf32a70a2a3ef8158",
+    "window": [
+     "Members may abstain from voting.",
+     "Meeting minutes will document the decisions made. If you hav",
+     "Meetings",
+     "[So much project work and decision-making happens during mee",
+     "Sample text:"
+    ]
+   },
+   "both": {
+    "paragraphs": 64,
+    "sha256": "e58ed9b53c5a4a4129f3196a5c25bfe3f7efaa0bdd9d22db6a915e6e58eaf9d3",
+    "window": [
+     "Members may abstain from voting.",
+     "The chair may defer a decision once.",
+     "Meeting minutes will document the decisions made. If you hav",
+     "Meetings",
+     "[So much project work and decision-making happens during mee"
+    ]
+   },
+   "afterSecond": {
+    "paragraphs": 64,
+    "sha256": "d43eeccf034c3041ddc0876e6ce89725afd02b4a30ea12de669d036a3000483c",
+    "window": [
+     "Thumbs down = cannot agree to the solution proposed. (Be pre",
+     "The chair may defer a decision once.",
+     "No decision is made if there are any thumbs-down votes.",
+     "Meeting minutes will document the decisions made. If you hav",
+     "Meetings"
+    ]
+   }
+  },
+  "U08": {
+   "file": "gate2/corpus/U08-dispute-resolution.docx",
+   "insert": {
+    "at": 7,
+    "blocks": [
+     {
+      "text": "Continued performance",
+      "like": 5
+     },
+     {
+      "text": "Each Party shall continue to perform its obligations while a dispute is being resolved.",
+      "like": 6
+     }
+    ],
+    "anchor": 6
+   },
+   "strike": {
+    "from": 5,
+    "to": 6
+   },
+   "second": {
+    "from": 18,
+    "to": 19
+   },
+   "source": {
+    "paragraphs": 36,
+    "sha256": "cebb09f392543e08e2ed2c0aa778e181e618468f7bdfaf0220ed4746f209f49e",
+    "window": [
+     "A Party may seek immediate injunctive relief if it makes a g",
+     "Governing Law",
+     "The Agreement and performance under it will be governed by a",
+     "Termination",
+     "Termination for Cause"
+    ]
+   },
+   "inserted": {
+    "paragraphs": 38,
+    "sha256": "307f26a65340f59bd2e71543467a9ef1e7b32844bd95b21ce634547d98872319",
+    "window": [
+     "A Party may seek immediate injunctive relief if it makes a g",
+     "Continued performance",
+     "Each Party shall continue to perform its obligations while a",
+     "Governing Law",
+     "The Agreement and performance under it will be governed by a"
+    ]
+   },
+   "struck": {
+    "paragraphs": 34,
+    "sha256": "7fc0c147fd7ab18f734f43f30ace895d98b353d20316aa46d6385c2f4fb0807c",
+    "window": [
+     "Even if any issue or other dispute arises between the Partie",
+     "Governing Law",
+     "The Agreement and performance under it will be governed by a",
+     "Termination",
+     "Termination for Cause"
+    ]
+   },
+   "both": {
+    "paragraphs": 36,
+    "sha256": "f044821cecded434a13c915898184288644c7f5221af03dec615fc69c255249f",
+    "window": [
+     "Even if any issue or other dispute arises between the Partie",
+     "Continued performance",
+     "Each Party shall continue to perform its obligations while a",
+     "Governing Law",
+     "The Agreement and performance under it will be governed by a"
+    ]
+   },
+   "afterSecond": {
+    "paragraphs": 36,
+    "sha256": "acfddf51881163cced098d6207435438ee89216d98d60b1e381a4092d4e3fb3f",
+    "window": [
+     "No other failure by Customer to perform any of its responsib",
+     "Termination for Change of Control of Provider",
+     "In the event of a Change of Control of Provider, Customer ma",
+     "Customer shall not be liable for any termination fees associ",
+     "Termination for Change of Control of Customer"
+    ]
+   }
+  },
+  "U12": {
+   "file": "gate2/corpus/U12-contoso-letter.docx",
+   "insert": {
+    "at": 24,
+    "blocks": [
+     {
+      "text": "Please contact us within 30 days with any questions.",
+      "like": 23
+     }
+    ],
+    "anchor": 23
+   },
+   "strike": {
+    "from": 20,
+    "to": 20
+   },
+   "second": {
+    "from": 5,
+    "to": 5
+   },
+   "source": {
+    "paragraphs": 25,
+    "sha256": "6aa0c5b9a1c7269aa160d810b6a2cde1b06bcb86a479255e5dd8b97d1059fe79",
+    "window": [
+     "We really appreciate your business.",
+     "Eric White\nDirector of Customer Relations"
+    ]
+   },
+   "inserted": {
+    "paragraphs": 26,
+    "sha256": "5ccc4f53121dc75f34b696efb71afc9a1eac54e271e9e4cb8e287760be6e185c",
+    "window": [
+     "We really appreciate your business.",
+     "Please contact us within 30 days with any questions.",
+     "Eric White\nDirector of Customer Relations"
+    ]
+   },
+   "struck": {
+    "paragraphs": 24,
+    "sha256": "8c264362b89c1dd779418cb2f0762ecbd1cc50e43885064286c8233e3626f0cd",
+    "window": [
+     "<# <Conditional Select=\"./HighValueCustomer\" Match=\"True\"/> ",
+     "Don’t forget: Your new customer ID is <# <Content Select=\"./",
+     "<# <EndConditional/> #>",
+     "We really appreciate your business.",
+     "Eric White\nDirector of Customer Relations"
+    ]
+   },
+   "both": {
+    "paragraphs": 25,
+    "sha256": "744fe2ba4958a89c3659fe394fac43d78ff3638de840cb8a3fddf7c7725f6f0f",
+    "window": [
+     "<# <Conditional Select=\"./HighValueCustomer\" Match=\"True\"/> ",
+     "Don’t forget: Your new customer ID is <# <Content Select=\"./",
+     "<# <EndConditional/> #>",
+     "We really appreciate your business.",
+     "Please contact us within 30 days with any questions."
+    ]
+   },
+   "afterSecond": {
+    "paragraphs": 25,
+    "sha256": "958a089902720cb8f922bdd9ff58abf1a6badc94ecded625009e90bb5eb49d68",
+    "window": [
+     "Important note: Your new customer ID: <# <Content Select=\"./",
+     "<# <Table Select=\"./Orders/Order\" /> #>",
+     "Description",
+     "Quantity",
+     "Order Date"
+    ]
+   }
+  },
+  "U13": {
+   "file": "gate2/corpus/U13-two-authors-table.docx",
+   "insert": {
+    "at": 1,
+    "blocks": [
+     {
+      "text": "A short summary follows.",
+      "like": 0
+     }
+    ],
+    "anchor": 0
+   },
+   "strike": {
+    "from": 1,
+    "to": 1
+   },
+   "second": {
+    "from": 0,
+    "to": 0
+   },
+   "source": {
+    "paragraphs": 18,
+    "sha256": "41d467a047f64c880988b973e48fe1189ff08fd33969888d81d05e1ac3f7a3be",
+    "window": [
+     "Video provides a powerful way to help you prove your point.",
+     "When you click Online Video, you can paste in the embed code",
+     "You can also type a keyword to search online for the video t",
+     "",
+     ""
+    ]
+   },
+   "inserted": {
+    "paragraphs": 19,
+    "sha256": "9d2a10f728678d212fe90b1cd068fdfca25c6f3e28a04ac6ac68e993a8e3b4e4",
+    "window": [
+     "Video provides a powerful way to help you prove your point.",
+     "A short summary follows.",
+     "When you click Online Video, you can paste in the embed code",
+     "You can also type a keyword to search online for the video t",
+     ""
+    ]
+   },
+   "struck": {
+    "paragraphs": 17,
+    "sha256": "5ba62e6779f7c2e1237640c7dae30d5afcf01f2bf102a1daa42fc9c5df18efaa",
+    "window": [
+     "Video provides a powerful way to help you prove your point.",
+     "You can also type a keyword to search online for the video t",
+     "",
+     "",
+     "To make your document look professionally produced, Word pro"
+    ]
+   },
+   "both": {
+    "paragraphs": 18,
+    "sha256": "80d9dd2bd743f9ea42fc30bc06162e3f9c94088551ddc91a79493aa6b3c00b22",
+    "window": [
+     "Video provides a powerful way to help you prove your point.",
+     "A short summary follows.",
+     "You can also type a keyword to search online for the video t",
+     "",
+     ""
+    ]
+   },
+   "afterSecond": {
+    "paragraphs": 18,
+    "sha256": "74cfbe4f3ea541ea559d4cc7396f6ac92013d85917572b6667978b68eeab3407",
+    "window": [
+     "A short summary follows.",
+     "When you click Online Video, you can paste in the embed code",
+     "You can also type a keyword to search online for the video t",
+     ""
+    ]
+   }
+  },
+  "L1": {
+   "file": "gate3/corpus/L1-licence-agreement.docx",
+   "insert": {
+    "at": 49,
+    "blocks": [
+     {
+      "text": "The Client may withhold a disputed amount until the dispute is resolved.",
+      "like": 48
+     }
+    ],
+    "anchor": 48
+   },
+   "strike": {
+    "from": 52,
+    "to": 54
+   },
+   "second": {
+    "from": 58,
+    "to": 58
+   },
+   "source": {
+    "paragraphs": 171,
+    "sha256": "b8d20318cfe7fdf53bf8729c782de52fec66b41b2a940a26539b99062a29201f",
+    "window": [
+     "Payment is due in 30 days from the date of each valid invoic",
+     "The Supplier shall invoice the subscription fees annually in",
+     "If the Client fails to pay any undisputed amount by its due ",
+     "The Client may dispute an invoice in good faith by notice gi",
+     "Price changes"
+    ]
+   },
+   "inserted": {
+    "paragraphs": 172,
+    "sha256": "bf6408085f823256899306ee16da408b4faec47ea214be8902d6ff71f83e298d",
+    "window": [
+     "Payment is due in 30 days from the date of each valid invoic",
+     "The Client may withhold a disputed amount until the dispute ",
+     "The Supplier shall invoice the subscription fees annually in",
+     "If the Client fails to pay any undisputed amount by its due ",
+     "The Client may dispute an invoice in good faith by notice gi"
+    ]
+   },
+   "struck": {
+    "paragraphs": 168,
+    "sha256": "45ac80d353a9a4f969ef81f565fc439ea64a2afd50edbf67745edb0c13d154f1",
+    "window": [
+     "The Client may dispute an invoice in good faith by notice gi",
+     "Proprietary rights",
+     "The Client acknowledges that the Supplier and its licensors ",
+     "The Supplier may use any feedback or suggestions given by th",
+     "Confidentiality"
+    ]
+   },
+   "both": {
+    "paragraphs": 169,
+    "sha256": "d79b20966601f44d5123c3aaf3b53ee733db4e2b24fb1fc894266efb6885a6af",
+    "window": [
+     "Payment is due in 30 days from the date of each valid invoic",
+     "The Client may withhold a disputed amount until the dispute ",
+     "The Supplier shall invoice the subscription fees annually in",
+     "If the Client fails to pay any undisputed amount by its due ",
+     "The Client may dispute an invoice in good faith by notice gi"
+    ]
+   },
+   "afterSecond": {
+    "paragraphs": 171,
+    "sha256": "0e248c5a3c1201c2a6dc65131705761b2004788006c2a5d8bc0838344f5554ce",
+    "window": [
+     "The Client acknowledges that the Supplier and its licensors ",
+     "Confidentiality",
+     "Each party may be given access to confidential information f",
+     "Each party shall hold the other's confidential information i",
+     "This clause shall survive termination of this Agreement for "
+    ]
+   }
+  }
+ }
+}
