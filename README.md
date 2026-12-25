@@ -183,9 +183,8 @@ changes are recorded in its `AMENDMENTS.md`, and deliberate departures from a co
 
 ## License
 
-ChiselKit Doc is licensed under the [MIT License](LICENSE), copyright (c) 2026 Intentionality
-Software.
-Third-party material keeps its own copyright and license:
+ChiselKit Doc is licensed under the [MIT License](LICENSE), copyright (c) 2026
+Intentionality Software. Third-party material keeps its own copyright and license:
 
 * [NOTICE](NOTICE) carries the third-party notices for markdown-it's dependencies
   (`entities`, BSD-2-Clause; `argparse`, PSF-2.0).
