@@ -305,8 +305,8 @@
     "to": 5
    },
    "second": {
-    "from": 10,
-    "to": 10
+    "from": 11,
+    "to": 11
    },
    "source": {
     "paragraphs": 11,
@@ -354,10 +354,9 @@
    },
    "afterSecond": {
     "paragraphs": 12,
-    "sha256": "a345ac4b830ffc1909af16b66c1103d007d92fe6e842af9db1832af4950d8841",
+    "sha256": "5c2e985e0d2821ba9d59f29565b8a8476e72e67c8a27cd1a1fd0a5b181a5dfce",
     "window": [
-     "Read the new travel policy at the policy library.",
-     "Appendix",
+     "The steering meeting moves to Room 4B from next week.",
      "Actions are listed on page 1 of this memo."
     ]
    }

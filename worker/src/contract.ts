@@ -67,7 +67,12 @@ export const DEFS: Record<string, Schema> = {
     id: S(), status: { enum: ["pending", "accepted", "rejected", "withdrawn"] }, stale: B, block: S(), from: I(), to: I(), oldText: S(), newText: S(),
     author: S(), actor: nul(ref("Actor")), authenticated: B, reason: nul(S()), createdTx: ref("Tx"), createdAt: S(),
     decidedTx: nul(ref("Tx")), decidedBy: nul(ref("Actor")), source: { enum: ["core", "import"] }, revisions: arr(S()),
-  }),
+  }, { clause: ref("Clause") }),
+  Mode: { enum: ["review", "edit"] },
+  Clause: { anyOf: [
+    obj({ op: { const: "insert" }, side: { enum: ["after", "before"] }, blocks: arr(obj({ type: S(), id: S(), attrs: ref("JsonObject"), content: arr(ref("JsonObject")) })) }),
+    obj({ op: { const: "strike" }, blocks: arr(S()) }),
+  ] },
   ChangeSet: obj({
     tx: ref("Tx"), kind: S(), actor: ref("Actor"), time: ref("Time"), digest: ref("Digest"),
     blocks: nul(arr(obj({ id: S(), op: { enum: ["insert", "update", "remove"] } }, { state: ref("BlockState"), range: obj({ from: I(), to: I(), length: I() }) }))),
@@ -92,6 +97,7 @@ const READ = ["TxOutOfRange", "UnknownBlock", "NoMatch", "AmbiguousMatch"];
 const WRITE = ["RoleForbidden", "RequestMismatch", "DocumentTooLarge", "InvalidEdit", "BatchLimitExceeded", "TextTooLong", "UnknownBlock", "NoMatch", "AmbiguousMatch",
   "PartialGrapheme", "UnsupportedRange", "HandleExpired", "Conflict", "TxOutOfRange", "ProposalNotFound", "ProposalClosed", "ProposalStale", "ProposalOverlap"];
 const LOAD = ["InvalidContext", "InvalidRequest", "RequestTooLarge", "ResultTooLarge", "TenantMismatch", "Deleted", "EngineUnavailable", "RoleForbidden", "DocumentExists", "ImportFailed", "ImportTooLarge"];
+const REVIEW = ["ReviewRequired"];
 const uniq = (xs: string[]) => [...new Set(xs)];
 
 type M = { write: boolean; keyed: boolean; input: Schema; output: Schema; errors: string[] };
@@ -100,9 +106,9 @@ const keyed = (input: Schema, output: Schema, extra: string[] = []): M => ({ wri
 
 export const METHODS: Record<string, M> = {
   create: { write: true, keyed: false, input: obj({}), output: ref("Loaded"), errors: LOAD },
-  open: { write: true, keyed: false, input: obj({ format: { enum: ["docx", "markdown"] }, bytes: { type: "bytes" } }), output: ref("Loaded"), errors: LOAD },
+  open: { write: true, keyed: false, input: obj({ format: { enum: ["docx", "markdown"] }, bytes: { type: "bytes" } }, { mode: ref("Mode") }), output: ref("Loaded"), errors: [...LOAD, "ReviewRequired"] },
   describe: read(obj({}, { budget: I(), ...AT }), obj({
-    tx: ref("Tx"), digest: ref("Digest"), bytes: I(), outline: arr(obj({ id: S(), level: I(), text: S(), blocks: I() }, { label: S() })), more: B,
+    tx: ref("Tx"), digest: ref("Digest"), mode: ref("Mode"), bytes: I(), outline: arr(obj({ id: S(), level: I(), text: S(), blocks: I() }, { label: S() })), more: B,
     unsupported: arr(ref("JsonObject")), proposals: obj({ pending: I(), stale: I() }), blocks: I(),
   })),
   find: read(obj({ text: S() }, { under: S(), limit: I(), ...AT }), obj({ tx: ref("Tx"), total: I(), matches: arr(ref("Match")), truncated: B })),
@@ -110,7 +116,7 @@ export const METHODS: Record<string, M> = {
   view: read(obj({}, AT), obj({ tx: ref("Tx"), blocks: arr(ref("BlockState")), children: arr(obj({ parent: nul(S()), children: arr(S()) })) })),
   proposals: read(obj({}, { status: S(), ...AT }), obj({ tx: ref("Tx"), proposals: arr(ref("Proposal")) })),
   capabilities: read(obj({}, AT), obj({
-    tx: ref("Tx"), source: { enum: ["blank", "markdown", "docx"] }, blocks: obj({ textblocks: I(), editable: I(), locked: I(), opaque: I() }),
+    tx: ref("Tx"), mode: ref("Mode"), source: { enum: ["blank", "markdown", "docx"] }, blocks: obj({ textblocks: I(), editable: I(), locked: I(), opaque: I() }),
     regions: arr(obj({ kind: S(), status: { enum: ["editable", "preserved"] }, count: I() }, { reason: S(), blocks: arr(S()) })),
     revisions: obj({ proposals: I(), revisionIds: arr(S()), preserved: ref("JsonObject") }), notes: ref("JsonObject"), comments: ref("JsonObject"),
   })),
@@ -135,17 +141,21 @@ export const METHODS: Record<string, M> = {
       obj({ tx: ref("Tx"), markdown: S(), omitted: arr(ref("JsonObject")) }),
     ],
   }, ["StaleProposals", "ExportUnsupported", "ExportMismatch", "Lossy"]),
-  apply: keyed(obj({ ...RID, edits: arr(ref("Json")) }, { baseTx: I(), ...DIFF }), obj({ tx: ref("Tx"), digest: ref("Digest"), changes: ref("ChangeSet"), created: arr(S()) })),
-  propose: keyed(obj({ ...RID, at: ref("Json"), text: S() }, { reason: S(), baseTx: I(), ...DIFF }), {
+  apply: keyed(obj({ ...RID, edits: arr(ref("Json")) }, { baseTx: I(), ...DIFF }), obj({ tx: ref("Tx"), digest: ref("Digest"), changes: ref("ChangeSet"), created: arr(S()) }), REVIEW),
+  propose: keyed(obj(RID, {
+    at: ref("Json"), text: S(),
+    insert: obj({ blocks: arr(obj({ text: S() }, { like: S() })) }, { after: S(), before: S() }), strike: obj({ blocks: arr(S()) }),
+    reason: S(), baseTx: I(), ...DIFF,
+  }), {
     anyOf: [
       obj({ tx: ref("Tx"), digest: ref("Digest"), changes: ref("ChangeSet"), proposal: S() }),
       obj({ tx: ref("Tx"), digest: ref("Digest"), changes: { type: "null" }, proposal: S(), duplicate: { const: true } }),
     ],
   }),
-  accept: keyed(obj({ ...RID, proposal: S() }, DIFF), ref("Write")),
-  reject: keyed(obj({ ...RID, proposal: S() }, { reason: S(), ...DIFF }), ref("Write")),
-  undo: keyed(obj({ ...RID, tx: I() }, DIFF), ref("Write")),
-  revertTo: keyed(obj({ ...RID, tx: I() }, { baseTx: I(), ...DIFF }), ref("Write")),
+  accept: keyed(obj({ ...RID, proposal: S() }, DIFF), ref("Write"), REVIEW),
+  reject: keyed(obj({ ...RID, proposal: S() }, { reason: S(), ...DIFF }), ref("Write"), REVIEW),
+  undo: keyed(obj({ ...RID, tx: I() }, DIFF), ref("Write"), REVIEW),
+  revertTo: keyed(obj({ ...RID, tx: I() }, { baseTx: I(), ...DIFF }), ref("Write"), REVIEW),
   fork: keyed(obj({ ...RID, target: ref("CallerContext") }, AT), obj({ tx: { const: 0 }, digest: ref("Digest"), engine: S(), sourceTx: ref("Tx") }), ["DocumentExists"]),
   destroy: { write: true, keyed: false, input: obj({}), output: obj({ destroyed: { const: true } }), errors: uniq([...COMMON.filter((c) => c !== "DocumentNotFound" && c !== "EngineMismatch"), "RoleForbidden"]) },
   migrate: { write: true, keyed: false, input: obj({}), output: obj({ tx: ref("Tx"), migrated: B, digest: ref("Digest"), previousDigest: ref("Digest") }), errors: uniq([...COMMON.filter((c) => c !== "EngineMismatch"), "RoleForbidden", "MigrationFailed"]) },
@@ -181,6 +191,7 @@ export const ERRORS: Record<string, { retryable: boolean; description: string }>
   ProposalClosed: { retryable: false, description: "the proposal is already decided (p1 §10)" },
   ProposalStale: { retryable: false, description: "the proposal's target changed (p1 §10)" },
   ProposalOverlap: { retryable: false, description: "an open proposal covers the range (p1 §10)" },
+  ReviewRequired: { retryable: false, description: "the document is in review: propose instead, or let a person decide (details.reason: mode, proposalOnly or humanDecision; p3b §1)" },
   StaleProposals: { retryable: false, description: "a tracked export with stale proposals (p1 §10)" },
   ExportUnsupported: { retryable: false, description: "the export cannot be written for this document (p1 §10)" },
   ExportMismatch: { retryable: false, description: "the export failed its self-check (p1 §10)" },

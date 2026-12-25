@@ -18,6 +18,17 @@ Rules for every release:
   holds a row written by the later release; after that, roll forward. Snapshots of another
   release are ignored, never trusted.
 
+## chiselkit-doc/p3b
+
+Values: unchanged
+
+Review mode and whole-clause proposals (docs/contracts/p3b.md). Every `chiselkit-doc/p1` row replays
+to the digest it recorded. Those documents, and forks of them, record no mode and stay in `"edit"`;
+Word files opened by this release default to `"review"`, where agents, PIN guests and visitors can
+only propose. The id changes so that an older engine answers `EngineMismatch` (`"release"`) instead of
+replaying a review document without its mode. `changesSince` across the upgrade answers
+`ChangesUnavailable` (`"release"`): reload.
+
 ## chiselkit-doc/p1
 
 Values: unchanged

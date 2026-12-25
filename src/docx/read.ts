@@ -321,9 +321,19 @@ export function bodyOf(doc: DocxDocument): El {
 }
 
 export type ParaInfo = { styleId: string | null; styleName: string | null; outline: number | null; list: { level: number; label: string | null } | null };
-export function paragraphInfo(doc: DocxDocument): (el: El) => ParaInfo {
+/**
+ * Style, outline and list of each paragraph, as docxkeun reads them. It leaves out paragraphs whose mark is
+ * deleted and counts inserted ones, so Doc's own open clauses are shown to it as undecided: `struck` marks are
+ * set aside while it reads and `inserted` paragraphs take no list number.
+ */
+export function paragraphInfo(doc: DocxDocument, struck: Set<El> = new Set(), inserted: Set<El> = new Set()): (el: El) => ParaInfo {
   const ed = new DocxEditor(doc, undefined, { trackChanges: false });
-  const byEl = new Map<any, any>(ed.paragraphs().map((p) => [p.el, p]));
+  const marks = [...struck].flatMap((p) => { const rPr = child(child(p, "w:pPr"), "w:rPr"), del = child(rPr, "w:del"); return rPr && del ? [{ rPr, del, at: rPr.children.indexOf(del) }] : []; });
+  for (const m of marks) m.rPr.children.splice(m.at, 1);
+  const all = ed.paragraphs();
+  for (const m of marks) m.rPr.children.splice(m.at, 0, m.del);
+  const byEl = new Map<any, any>(all.map((p) => [p.el, p]));
+  if (inserted.size) ed.paragraphs = () => all.filter((p) => !inserted.has(p.el as unknown as El));
   const labels = ed.listItems();
   return (el: El) => {
     const dp = byEl.get(el);
@@ -342,10 +352,12 @@ export function headingOf(info: ParaInfo, r: PRead): { level: number; inferred: 
   const m = /^heading\s*([1-9])$/i.exec(name);
   if (m) return { level: Math.min(Number(m[1]), 6), inferred: false };
   if (/^title$/i.test(name)) return { level: 1, inferred: false };
-  const trimmed = r.text.trim();
-  if (
-    info.list && trimmed.length > 0 && trimmed.length <= 80 && /\p{L}/u.test(trimmed) && !/[.:;,]$/.test(trimmed) &&
-    r.items.every((it) => it.kind === "text" && (!it.text.trim() || it.marks.some((mk) => mk.type.name === "strong")))
-  ) return { level: Math.min(info.list.level + 1, 6), inferred: true };
+  if (info.list && isClauseTitle(r.text) && r.items.every((it) => it.kind === "text" && (!it.text.trim() || it.marks.some((mk) => mk.type.name === "strong"))))
+    return { level: Math.min(info.list.level + 1, 6), inferred: true };
   return null;
+}
+/** Text that reads as a clause title when it is numbered and bold. */
+export function isClauseTitle(text: string): boolean {
+  const trimmed = text.trim();
+  return trimmed.length > 0 && trimmed.length <= 80 && /\p{L}/u.test(trimmed) && !/[.:;,]$/.test(trimmed);
 }

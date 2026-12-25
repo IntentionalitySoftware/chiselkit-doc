@@ -109,6 +109,7 @@ export const workerCase: Case = {
       await d.r("describe", {}, "describe after a restart");
       await held(await d.w("apply", { edits: [{ op: "format", at: { match: "Canal Wharf" }, add: [{ type: "strong" }] }] }, "agent", "agent apply after a restart"), "proposalOnly", "agent", "still refused after a restart");
       await d.r("proposals", {}, "proposals after a restart");
+      await held(await b.call("undo", ctx(d.d, "grant"), { requestId: 800, tx: 1 }), "humanDecision", "grant", "a guest cannot undo an old transaction after a restart");
       for (const [x, label] of [[e, "a p1 document"], [F2, "a p1 fork"]]) {
         const v = await b.call("describe", ctx(x), {});
         f.eq(v.value?.mode ?? v.describe(), "edit", label + " opens in edit");

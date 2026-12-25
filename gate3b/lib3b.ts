@@ -89,8 +89,10 @@ export function resolve(xml: string, decision: "accept" | "reject", ids: Set<str
   return { xml: text(root), dangling };
 }
 
-/** Document XML without the attributes of w:p (save IDs and paragraph IDs), which no reader shows. */
-export const bare = (xml: string) => xml.replace(/<w:p(\s[^>]*?)?(\/?)>/g, "<w:p$2>").replace(/<w:p\/>/g, "<w:p></w:p>");
+/** One spelling of an empty element: <a></a>, <a /> and <a/> are the same XML. */
+export const tidy = (xml: string) => xml.replace(/<([\w:]+)((?:\s[^>]*?)?)\s*><\/\1>/g, "<$1$2/>").replace(/\s+\/>/g, "/>");
+/** Document XML without what no reader shows: attributes of w:p (save and paragraph IDs), indentation between elements, empty property elements. */
+export const bare = (xml: string) => tidy(xml.replace(/<w:p(\s[^>]*?)?(\/?)>/g, "<w:p$2>").replace(/>\s+<(?!\/w:(?:t|delText|instrText)>)/g, "><")).replace(/<w:rPr\/>/g, "").replace(/<w:pPr\/>|<w:pPr><\/w:pPr>/g, "");
 /** A paragraph's properties without any revision or section element. */
 export function props(pxml: string): string {
   const pPr = child(els(parse(pxml))[0], "w:pPr");

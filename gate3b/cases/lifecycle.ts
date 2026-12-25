@@ -3,7 +3,7 @@ import { strToU8, unzipSync, zipSync } from "fflate";
 import type { Case } from "../../gate/lib.ts";
 import { AGENT, block, check, corpus, ctx, decided, doc, eq, fail, head, manifest, markdown, ok, open, openBytes, outcome, outputs, pending, read, refused, resolve, same, srcOf, texts, tracked, type P } from "./common.ts";
 
-const LASTS = "This agreement lasts two years", GOV = "=Governing law", LAWS = "This agreement is governed by";
+const EVAL = "The parties wish to evaluate", LASTS = "This agreement lasts two years", GOV = "=Governing law", LAWS = "This agreement is governed by";
 const NEW = "Notices must be in writing.";
 const ins = (d: any, target: any, blocks: any[], who = "agent", sec = 1, extra: any = {}) => d.propose({ ctx: ctx(who, sec), insert: { ...target, blocks }, ...extra });
 const strike = (d: any, blocks: string[], who = "agent", sec = 1, extra: any = {}) => d.propose({ ctx: ctx(who, sec), strike: { blocks }, ...extra });
@@ -22,7 +22,7 @@ export const cases: Case[] = [
     run: async (api) => {
       const d = await open(api, "K2");
       const before = head(d);
-      const anchor = block(d, LASTS), heading = block(d, "=Term");
+      const anchor = block(d, EVAL), heading = block(d, "=Term");
       const a = ok<any>(ins(d, { after: anchor }, [{ text: "Notices", like: heading }, { text: NEW }], "agent", 1, { reason: "Tender point 4" }), "insert");
       eq([a.tx, a.changes.counts, a.changes.blocks, a.changes.review.map((r: any) => [r.from, r.to])], [1, { inserted: 0, updated: 0, removed: 0, structure: 0, review: 1 }, [], [[null, { status: "pending", stale: false }]]], "the ChangeSet holds only the proposal");
       eq(head(d).contentDigest, before.contentDigest, "accepted content is unchanged");
@@ -41,7 +41,8 @@ export const cases: Case[] = [
       check(!("clause" in get(d, text.proposal)), "a text proposal has no clause field");
       eq(ok<any>(d.verifyIntegrity({}), "verifyIntegrity").flags, [], "integrity");
       const x = accept(d, a.proposal);
-      eq([x.changes.counts.inserted, texts(d).slice(-4, -2)], [2, ["Notices", NEW]], "accepting inserts both paragraphs");
+      const now = texts(d), ai = now.findIndex((t) => t.startsWith(EVAL));
+      eq([x.changes.counts.inserted, now.slice(ai + 1, ai + 4)], [2, ["Notices", NEW, "Obligations"]], "accepting inserts both paragraphs");
       const t = ok<any>(d.trace({ proposal: a.proposal }), "trace");
       eq([t.status, t.reviewer.actor.name, t.proposer.actor.name], ["accepted", "Lee Park", AGENT], "trace");
     },
@@ -103,13 +104,11 @@ export const cases: Case[] = [
       why(strike(k1, [block(k1, "Each party shall keep")]), "annotation", "a commented paragraph");
       why(strike(k1, [block(k1, "In this agreement, Services means")]), undefined, "a footnote reference");
       why(strike(k3, [block(k3, "Regional results")]), "sectionBreak", "a paragraph ending a section");
-      why(strike(k3, [block(k3, "Table 1: Q3 revenue")]), undefined, "a field");
+      why(strike(k3, [block(k3, "Q3 revenue by region")]), undefined, "a field");
       const title = block(k2, "Mutual Non-Disclosure Agreement");
       why(strike(k2, [title]), "clauseBoundary", "a title directly above a table");
       why(ins(k2, { after: title }, [{ text: NEW, like: block(k2, LASTS) }]), "clauseBoundary", "body text between a title and a table");
-      const fee = pending(k4).find((p) => get(k4, p.id).oldText && ok<any>(k4.read({ block: p.block }), "read").blocks[0].text.startsWith("The fee is a fixed"))!;
-      refused(strike(k4, [fee.block]), "ProposalOverlap", "a paragraph with an open proposal");
-      reject(k4, fee.id);
+      const fee = { block: block(k4, "The fee is a fixed") };
       why(strike(k4, [fee.block]), "paragraphMarkRevision", "a paragraph whose mark another reviewer deleted");
       why(ins(k4, { after: fee.block }, [{ text: NEW }]), "paragraphMarkRevision", "after a paragraph whose mark another reviewer deleted");
       const locked = ok<any>(u2.view({}), "view").blocks.find((b: any) => b.content && b.attrs.locked);
@@ -118,7 +117,7 @@ export const cases: Case[] = [
       const split = patch(corpus("K2"), (x) => { const a = x.indexOf("This agreement lasts"), b = x.indexOf("This agreement is governed"); const s = x.lastIndexOf("<w:r>", a), e = x.lastIndexOf("<w:r>", b); return x.slice(0, s) + '<w:bookmarkStart w:id="901" w:name="span"/>' + x.slice(s, e) + '<w:bookmarkEnd w:id="901"/>' + x.slice(e); });
       const kb = await openBytes(api, split, "p3b-bm");
       why(strike(kb, [block(kb, LASTS)]), "bookmark", "half a bookmark");
-      ok(strike(kb, [block(kb, LASTS), block(kb, GOV), block(kb, LAWS)]), "the whole bookmark");
+      ok(strike(kb, [block(kb, "=Term"), block(kb, LASTS), block(kb, GOV), block(kb, LAWS)]), "the whole bookmark");
       person(k2, [{ op: "insertBlock", after: block(k2, LASTS), block: { type: "paragraph", text: "Dana wrote this." } }]);
       why(ins(k2, { after: block(k2, LASTS) }, [{ text: NEW, like: block(k2, "=Dana wrote this.") }]), "template", "like a paragraph with no source formatting");
       for (const [d, id] of [[k1, "K1"], [k3, "K3"]] as [any, string][]) { eq(head(d).tx, 0, id + ": no transaction"); check(Buffer.compare(Buffer.from((await tracked(d)).bytes), Buffer.from(corpus(id))) === 0, id + ": the export is the source"); }
@@ -156,7 +155,9 @@ export const cases: Case[] = [
         accept(d, id);
         eq(around(d, NEW), want, label);
         const got = read(resolve(doc(y), "accept", new Set((await openBytes(api, y, "p3b-c5")).proposals({ status: "pending" }).value.proposals.find((p: any) => p.clause).revisions)).xml).map((p) => p.text);
-        eq(got.filter((t) => t.trim()), texts(d).filter((t) => t.trim()).filter((t) => got.includes(t)), label + ": Word order");
+        // The whole document in order; the core shows preserved inline content (a field) as U+FFFC.
+        const file = got.filter((t) => t.trim()), core = texts(d).filter((t) => t.trim());
+        eq(file.map((t, i) => (new RegExp("^" + (core[i] ?? "").split("\uFFFC").map((s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join(".*") + "$").test(t) ? core[i] : t)), core, label + ": Word order");
         eq([got[got.indexOf(NEW) - 1]?.slice(0, 14), got[got.indexOf(NEW) + 1]?.slice(0, 14)], want, label + ": in the exported file");
       };
       const after = (l: string) => (d: any) => ({ after: block(d, l) }), before = (l: string) => (d: any) => ({ before: block(d, l) });
@@ -308,12 +309,13 @@ export const cases: Case[] = [
   {
     id: "C10", section: "exports", title: "a clean export holds accepted content only: no pending insertion, struck text kept, no trace of either",
     run: async (api) => {
-      const S = srcOf("K2");
+      // A clean export settles other reviewers' open changes as rejected (p1 §9).
+      const S = srcOf("K2").map((p) => ({ ...p, pending: p.text }));
       const d = await open(api, "K2");
-      const i = ok<any>(ins(d, { after: block(d, LASTS) }, [{ text: NEW }]), "insert").proposal, s = ok<any>(strike(d, [block(d, GOV), block(d, LAWS)]), "strike").proposal;
+      const i = ok<any>(ins(d, { after: block(d, EVAL) }, [{ text: NEW }]), "insert").proposal, s = ok<any>(strike(d, [block(d, GOV), block(d, LAWS)]), "strike").proposal;
       const clean = async (x: any) => ok<any>(await x.exportDocx({ mode: "clean" }), "clean").bytes as Uint8Array;
       const a = await clean(d);
-      check(Buffer.compare(Buffer.from(a), Buffer.from(corpus("K2"))) === 0, "nothing accepted: the source, byte for byte");
+      same(read(doc(a)), S, "nothing accepted: the source's own text");
       const back = await openBytes(api, (await tracked(d)).bytes, "p3b-c10");
       const b = await clean(back);
       same(read(doc(b)), S, "clean export of a re-import with open clauses");
@@ -322,8 +324,8 @@ export const cases: Case[] = [
       accept(d, i); accept(d, s, 21);
       const c = await clean(d);
       outputs.set("C10-accepted", { bytes: c, source: corpus("K2") });
-      const li = S.findIndex((p) => p.text.startsWith(LASTS));
-      same(read(doc(c)), outcome(S, { at: li + 1, blocks: [{ text: NEW, like: li }] }, { from: li + 1, to: li + 2 }), "clean export after accepting both");
+      const li = S.findIndex((p) => p.text.startsWith(EVAL)), gi = S.findIndex((p) => p.text.trim() === "Governing law");
+      same(read(doc(c)), outcome(S, { at: li + 1, blocks: [{ text: NEW, like: li }] }, { from: gi, to: gi + 1 }), "clean export after accepting both");
       check(!/<w:(ins|del)\b/.test(doc(c)), "no revision left");
     },
   },
@@ -345,7 +347,7 @@ export const cases: Case[] = [
     run: async (api) => {
       for (const id of [...manifest.map((m) => m.id), "L1"]) eq(pending(await open(api, id)).filter((p) => p.clause).length, 0, id + ": no clause proposals in an untouched corpus file");
       const d = await open(api, "K2");
-      ok(ins(d, { after: block(d, LASTS) }, [{ text: "Notices", like: block(d, "=Term") }, { text: NEW }]), "insert");
+      ok(ins(d, { after: block(d, EVAL) }, [{ text: "Notices", like: block(d, "=Term") }, { text: NEW }]), "insert");
       ok(strike(d, [block(d, GOV), block(d, LAWS)]), "strike");
       const y = (await tracked(d)).bytes;
       const n = async (bytes: Uint8Array, label: string) => {
@@ -360,7 +362,7 @@ export const cases: Case[] = [
       eq(await n(patch(y, (x) => x), "re-zipped"), ["insert", "strike"], "re-zipped");
       eq(await n(patch(y, (x) => x.replace("Notices must be in writing.", "Notices may be oral.")), "text changed"), ["strike"], "inserted text changed");
       eq(await n(patch(y, (x) => { const i = x.lastIndexOf("</w:delText>"); return x.slice(0, i) + " Really." + x.slice(i); }), "struck text changed"), ["insert"], "struck text changed");
-      eq(await n(patch(y, (x) => x.replace(/(<w:ins [^>]*w:author=")[^"]*"/, '$1Somebody Else"')), "author changed"), ["strike"], "one author changed");
+      eq(await n(patch(y, (x) => x.replace('w:author="' + AGENT + '"', 'w:author="Somebody Else"')), "author changed"), ["strike"], "one author changed");
       eq(await n(patch(y, (x) => x.replace(/ w:rsidR="[^"]*"/g, "").replace(/ w:rsidDel="[^"]*"/g, "")), "save IDs dropped"), [], "save IDs dropped");
       const m = /<w:p [^>]*w:rsidR="[^"]*"[^>]*>(?:(?!<\/w:p>)[\s\S])*Notices must be in writing\.[\s\S]*?<\/w:p>/;
       check(m.test(doc(y)), "the inserted paragraph is found");

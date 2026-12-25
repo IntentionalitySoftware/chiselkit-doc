@@ -82,3 +82,16 @@ single call passed a 64 MiB limit, 200 MiB did not. So the bound is on retained 
 catches large transients, but a short transient inside one call can exceed 96 MiB unseen.
 
 Relocked as p3-lock-2.
+
+## p3-lock-3 · P3b: review mode (docs/contracts/p3b.md §1, §2, §6)
+
+Contract change approved by David on 24 Dec 2026.
+
+* **contract:** `CORE_CODES` gains `ReviewRequired`. The method list is unchanged at 23.
+* **tenancy:** a PIN grant may only propose in review, so its direct edit of L1 is refused. The step now
+  checks that its proposal is recorded as a person's, and that its direct edit on a document
+  opened in `"edit"` commits and is recorded as a person's.
+* **fork:** the second write on the target is a person's. As an agent's it was refused by the Worker and
+  the core alike, so the step passed without writing anything.
+* **logs:** the edits that run into the injected core fault come from a person with the same marker
+  ID and label. An agent's would be refused before reaching the fault.

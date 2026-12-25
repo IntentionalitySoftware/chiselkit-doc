@@ -101,6 +101,8 @@ recorded when they are decided, never to make a failing gate case pass.
   P2 adds `capabilities()` and two export refusals; exports are not log entries, so
   P1 logs replay to the same digests.
 * **Ruling:** unchanged in P2; a release bump belongs with a host that stores logs.
+* **Closed in P3b:** the label is now `chiselkit-doc/p3b` (p3b §7), because an engine that does not
+  know review mode must not replay a review document. P1 gate amendment A3.
 * **Owner:** CHIS-180.
 
 ## D-08 · gate2 R3 is skipped after contract amendment §8 (P2b)

@@ -56,7 +56,7 @@ export async function openCorpus(api: any, name: string, seed = "gate-" + name):
   const file = name + (name.startsWith("M") ? ".md" : ".docx");
   const bytes = corpus(file);
   const source = name.startsWith("M") ? { kind: "markdown", text: new TextDecoder().decode(bytes) } : { kind: "docx", bytes };
-  return ok(await api.openDoc({ ctx: ctx("importer"), idSeed: seed, source }), "openDoc " + name);
+  return ok(await api.openDoc({ ctx: ctx("importer"), idSeed: seed, source, mode: "edit" }), "openDoc " + name);
 }
 export async function openMarkdown(api: any, text: string, seed = "gate-md"): Promise<any> {
   return ok(await api.openDoc({ ctx: ctx("importer"), idSeed: seed, source: { kind: "markdown", text } }), "openDoc markdown");

@@ -29,3 +29,18 @@ fit a candidate result.
   (which still exercises `dependent` refusals). Seeds, assertions and expected values are
   unchanged. An intermediate version of this amendment (alternation only, label
   `amend-1`) still left undo coverage to chance and is superseded.
+
+## A3 · P3b: the release id and edit mode (lock label `amend-3`)
+
+Contract change, not a harness defect: docs/contracts/p3b.md §1, §7 and §8, approved by David on
+24 Dec 2026.
+
+* **Cases:** W10 and PV01 pin the release id; R03, W04, W08, W09 and every case that opens a corpus file
+  through `openCorpus`.
+* **Change:** `expected.json` `release` is `chiselkit-doc/p3b`. `openCorpus` passes `mode: "edit"`: Word
+  files now open in review by default, where agents cannot write directly, and P1's rules are
+  those of edit mode.
+* **Why not only R03 and W04, which failed:** W08 and W09 still passed, but in their seeded sessions
+  agents' direct writes and decisions were refused and skipped, so the sessions no longer
+  covered agents. `session.ts` (D01) keeps the default, where agents only propose and people decide.
+* No other expected value changed.

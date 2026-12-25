@@ -93,9 +93,15 @@ export async function tenancy(): Promise<Failures> {
     const pr = (await b.call("proposals", ctx(d), { status: "pending" })).value?.proposals ?? [];
     const mine = pr.find((p: any) => p.actor?.id === ACTORS.agent.id);
     f.eq(mine && { actor: mine.actor, author: mine.author, createdAt: mine.createdAt }, { actor: { id: ACTORS.agent.id, kind: "agent", name: ACTORS.agent.label }, author: ACTORS.agent.label, createdAt: new Date(HOSTC.clock.start + (h1.tx + 2) * HOSTC.clock.step).toISOString().replace(/\.\d{3}Z$/, "Z") }, "the agent's proposal carries the mapped actor and HOST clock");
-    const g = await doc.w("apply", { edits: [{ op: "format", at: { block: mine?.block, from: 0, to: 7, expect: "Payment" }, add: [{ type: "strong" }] }] }, "grant", "a grant's write");
-    void g;
-    const le = (await b.call("lastEdited", ctx(d), { block: mine?.block ?? "b" })).value;
+    // In review a grant may only propose (p3b §2); on a document opened in edit it writes directly.
+    const g = await doc.w("propose", { at: { match: "Kingsway Distribution" }, text: "Kingsway Freight" }, "grant", "a grant's proposal");
+    const gp = ((await b.call("proposals", ctx(d), { status: "pending" })).value?.proposals ?? []).find((p: any) => p.id === g.value?.proposal);
+    f.eq(gp?.actor, { id: ACTORS.grant.id, kind: "person", name: ACTORS.grant.label }, "a grant's proposal is recorded as a person's");
+    const e = docId("tenancy-edit");
+    f.check((await b.call("open", ctx(e), { format: "docx", bytes: L1(), mode: "edit" })).ok, "a person opens Word in edit");
+    const ew = await b.call("apply", ctx(e, "grant"), { requestId: 1, edits: [{ op: "format", at: { match: "Payment is due in" }, add: [{ type: "strong" }] }] });
+    f.check(ew.ok, "a grant writes on an edit document", ew.describe());
+    const le = (await b.call("lastEdited", ctx(e), { block: ew.value?.changes?.blocks?.[0]?.id ?? "b" })).value;
     f.check(le && le.actor?.kind === "person" && le.actor?.id === ACTORS.grant.id, "a grant actor is recorded as a person", le);
     f.check(h1.tx === h0.tx, "refused calls (stale, future, bad shapes) moved nothing", [h0, h1]);
     void c0;

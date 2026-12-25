@@ -119,7 +119,7 @@ export function parseHandle(h: string): Handle | null {
 // ---- describe -------------------------------------------------------------------------------
 export function describeValue(base: Record<string, unknown>, entries: Record<string, unknown>[], regions: Record<string, unknown>[], budget: number) {
   const make = (outlineList: unknown[], regs: unknown[], more: boolean) => {
-    const v: Record<string, unknown> = { tx: base.tx, digest: base.digest, bytes: 0, outline: outlineList, more, unsupported: regs, proposals: base.proposals, blocks: base.blocks };
+    const v: Record<string, unknown> = { tx: base.tx, digest: base.digest, mode: base.mode, bytes: 0, outline: outlineList, more, unsupported: regs, proposals: base.proposals, blocks: base.blocks };
     for (let i = 0; i < 4; i++) {
       const n = utf8Length(JSON.stringify(v));
       if (n === v.bytes) break;

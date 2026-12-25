@@ -57,23 +57,53 @@ fix stayed in both. Those Word files are in [`gate/corpus/word/`](gate/corpus/wo
 checks that Doc's export carries the same revisions and that an independent resolver
 accepts and rejects it to Word's results.
 
-## Proposals and direct edits are different things
+## Agents propose, people decide
 
-This is the one rule to understand before you point an agent at someone else's contract.
+A Word file opens in **review mode** unless you ask for something else. In review mode the
+engine itself, not a prompt, keeps an agent's changes visible:
 
-* **`propose`** records a pending proposal: a paragraph-local insert, delete or replace of
-  plain text, with author, reason and time. Of the changes made in Doc, **only pending
-  proposals become redlines** (`w:del` / `w:ins`) in a tracked export. An accepted
-  proposal is written as plain accepted text; a rejected one leaves no trace.
+* An `agent` or `system` actor can only `propose`, and withdraw its own proposal with `undo`.
+  Its `apply`, `accept`, `reject`, `revertTo` and any other `undo` are refused with
+  `ReviewRequired`, and nothing changes.
+* A `person` can do everything, including direct edits.
+* The mode is fixed at open, recorded in the log and snapshots, and enforced on replay.
+  `describe()` and `capabilities()` report it.
+* `openDoc({ …, mode: "edit" })` turns this off for workflows that do not need a redline. An
+  agent cannot open a Word file that way. Blank and Markdown documents default to `"edit"`.
+
+**What this trusts.** The core believes the `ctx.actor` it is given, so set it from your own
+authentication and never let an agent fill in `ctx`, a log or a snapshot, or hold the
+`DocCore` object. The Worker also holds PIN guests and link visitors to the agent rules. See
+[docs/contracts/p3b.md](docs/contracts/p3b.md) §2.
+
+The two kinds of write differ in what Word shows:
+
+* **`propose`** records a pending proposal with author, reason and time. Of the changes made
+  in Doc, **only pending proposals become redlines** (`w:del` / `w:ins`) in a tracked export.
+  An accepted proposal is written as plain accepted text; a rejected one leaves no trace.
 * **`apply`** (replace, format, insert, remove, split, join, move and retype blocks) changes
   the accepted document directly. A tracked export writes text edits, formatting and
   inserted or removed paragraphs as ordinary content, with no redline and nothing in the
   export that flags them, exactly like the typo fix above. Changes Word cannot hold this
   way, such as moves and block type changes, are refused at export instead.
 
-So for a counterparty document, keep agents on `propose`. Proposals cannot yet express a
-new clause, a struck whole paragraph, a move or a formatting change as a tracked change;
-anything structural is a direct edit.
+So a person's direct edit in review mode is not redlined either.
+
+A proposal is one of three things:
+
+```ts
+doc.propose({ ctx, at: hit.handle, text: "45", reason });                       // text inside one paragraph
+doc.propose({ ctx, insert: { after: blockId, blocks: [{ text: "Notices", like: headingId }, { text: "Notices must be in writing." }] } });
+doc.propose({ ctx, strike: { blocks: [headingId, paragraphId] } });             // whole paragraphs
+```
+
+A clause insertion or strike is one proposal over whole paragraphs, decided once. It exports as
+Word's own tracked paragraphs, text and paragraph marks both, so accepting a strike or
+rejecting an insertion leaves no empty paragraph and leaves the neighbours' formatting alone.
+`like` names the paragraph whose style, numbering and font the new one copies. Where Word has
+no safe way to track the clause (for example a paragraph directly above a table with
+different formatting), `propose` answers `UnsupportedRange` with the reason. Moves, formatting
+changes and table changes cannot be proposed.
 
 ## Word files other people have already edited
 
@@ -84,7 +114,8 @@ anything structural is a direct edit.
   formatting changes, revisions around fields, notes or objects, and nested revisions lock
   their paragraph against edits. Revised table rows or cells make the whole table a
   preserved block. A tracked paragraph mark leaves its paragraph editable, but the mark
-  itself can only be accepted or rejected in Word.
+  itself can only be accepted or rejected in Word. The exception is a clause Doc wrote itself:
+  it comes back as one proposal while its text, author and save IDs are unchanged.
 * **Clean export has a limit.** If a file holds any preserved revision (one of the above,
   or a tracked change that alters no text),
   `exportDocx({ mode: "clean" })` refuses with `ExportUnsupported` (`reason:
@@ -129,14 +160,17 @@ compared with the model before it is returned.
   is the part to try. It is not published to npm, and there is no CLI, no review UI and no
   hosted service. The entry points are `openDoc`, `replayDoc` and `restoreDoc` from
   [`src/index.ts`](src/index.ts), specified in [docs/contracts/p1.md](docs/contracts/p1.md);
-  Word exchange is specified in [docs/contracts/p2.md](docs/contracts/p2.md).
+  Word exchange is specified in [docs/contracts/p2.md](docs/contracts/p2.md), review mode and
+  whole clauses in [docs/contracts/p3b.md](docs/contracts/p3b.md).
 * **A local, private Worker** in [`worker/`](worker/) that hosts the core as one SQLite
   Cloudflare Durable Object per document ([docs/contracts/p3.md](docs/contracts/p3.md)).
   `npm run build:worker` builds it into `worker/dist/`. It is reachable only through a
   Service Binding (its public `fetch` answers 404), it has been tested in local workerd
   only, and it has never been deployed.
-* **Limits:** proposals are paragraph-local plain text. There is no PDF export, no comment
-  editing, and no tracked moves, formatting changes or paragraph insertions and deletions.
+* **Limits:** proposals are plain text inside one paragraph, or up to 500 whole paragraphs
+  inserted or struck. There is no PDF export, no comment editing, and no tracked moves or
+  formatting changes. Whole-clause redlines are checked with the Open XML SDK validator, a
+  resolver in the gate and docxkeun; they have not been opened in desktop Word.
   The core accepts DOCX files up to 50 MB and 50,000 blocks; the Worker caps them at
   16 MiB and 2,500 blocks.
 
@@ -165,8 +199,9 @@ scripts/gate.sh
 ```
 
 [`scripts/gate.sh`](scripts/gate.sh) runs the typecheck, the core gate in Node and Bun,
-the Word exchange gates (package validation, accept/reject round trips, refusals), a workerd
-smoke test (report only) and the Worker gate in local workerd. `node gate/run.ts --list`
+the Word exchange gates (package validation, accept/reject round trips, refusals), the review
+mode and whole-clause gate, a workerd smoke test (report only) and the Worker gate in local
+workerd. `node gate/run.ts --list`
 prints each core case and the guarantee it checks. Each gate's own files are locked by
 SHA-256 in its `LOCK.json` (for example [`gate/LOCK.json`](gate/LOCK.json)); later gate
 changes are recorded in its `AMENDMENTS.md`, and deliberate departures from a contract in
@@ -177,6 +212,7 @@ changes are recorded in its `AMENDMENTS.md`, and deliberate departures from a co
 * [docs/contracts/p1.md](docs/contracts/p1.md): the core API and its guarantees
 * [docs/contracts/p2.md](docs/contracts/p2.md): Word exchange
 * [docs/contracts/p3.md](docs/contracts/p3.md): the private Worker
+* [docs/contracts/p3b.md](docs/contracts/p3b.md): review mode and tracked whole clauses
 * [docs/capabilities.md](docs/capabilities.md): what is edited, preserved and refused
 * [docs/deviations.md](docs/deviations.md): the deviation register
 * [worker/RELEASES.md](worker/RELEASES.md): engine releases and journal compatibility

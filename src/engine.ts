@@ -1,24 +1,30 @@
-import type { Node } from "prosemirror-model";
+import { Fragment, type Node } from "prosemirror-model";
 import { refuse, Refusal, outcome, outcomeAsync, type Outcome } from "./errors.ts";
 import { canonical, clone, sha256Hex, utf8Length } from "./hash.ts";
-import { IMPORTED, LIMITS, RELEASE, SNAPSHOT_FORMAT } from "./limits.ts";
-import { table, blockState, stateKey, view as viewOf, specOf, validId, type BlockState } from "./model.ts";
+import { IMPORTED, LIMITS, RELEASE, RELEASE_BEFORE_MODES, SNAPSHOT_FORMAT } from "./limits.ts";
+import { blockInfo, table, blockState, stateKey, view as viewOf, specOf, validId, type BlockState } from "./model.ts";
+import { factsOf, gapKey, isParagraph, mapClause, placeOf, planClauses, type Clause, type ClauseBlock } from "./clauses.ts";
 import { schema } from "./schema.ts";
-import { blockText, hasLeaf } from "./text.ts";
+import { blockText, hasLeaf, inlineJSON, marksFrom, OBJECT } from "./text.ts";
 import { Draft, involved, mapList, mapLoose, mapOne, checkBoundaries, type Edit, type LocalChange, type Range, type Lineage, type IdSource } from "./edits.ts";
 import { describeValue, findAll, outline, parseHandle, readBlock, scope } from "./reads.ts";
-import { convertDocx, openPackage, unusedStoryParts, type DocxSource, type Region } from "./docx/import.ts";
+import { convertDocx, openPackage, unusedStoryParts, type DocxSource, type ImportedProposal, type Region } from "./docx/import.ts";
 import { exportDocx } from "./docx/export.ts";
+import { isClauseTitle } from "./docx/read.ts";
 import { parseMarkdown, serializeMarkdown } from "./markdown.ts";
 
 export type Actor = { id: string; kind: "person" | "agent" | "system"; name?: string; onBehalfOf?: string };
 export type Ctx = { actor: Actor; time: string };
 export type Source = { kind: "blank" } | { kind: "markdown"; text: string } | { kind: "docx"; bytes: Uint8Array };
+/** Fixed when a document is opened (p3b §1): in review, agents propose and people decide. */
+export type Mode = "review" | "edit";
 export type Status = "pending" | "accepted" | "rejected" | "withdrawn";
 export type Proposal = {
   id: string; status: Status; stale: boolean; block: string; from: number; to: number; oldText: string; newText: string;
   author: string; actor: Actor | null; authenticated: boolean; reason: string | null; createdTx: number; createdAt: string;
   decidedTx: number | null; decidedBy: Actor | null; source: "core" | typeof IMPORTED; revisions: string[];
+  /** Whole paragraphs inserted or struck (p3b §3); absent for a text change. */
+  clause?: Clause;
 };
 export type ChangeSet = {
   tx: number; kind: string; actor: Actor; time: string; digest: string;
@@ -44,6 +50,7 @@ export type Detail = { tx: number; release: string; op: string; kind: string; ct
 const TIME_RE = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])T([01]\d|2[0-3]):[0-5]\d:[0-5]\dZ$/;
 const KINDS = new Set(["person", "agent", "system"]);
 const pstate = (p: Proposal | null | undefined) => (p ? { status: p.status, stale: p.stale } : null);
+const isMode = (v: unknown): v is Mode => v === "review" || v === "edit";
 const intIn = (v: unknown, lo: number, hi: number) => Number.isInteger(v) && (v as number) >= lo && (v as number) <= hi;
 
 function checkCtx(ctx: unknown): Ctx {
@@ -108,6 +115,7 @@ function changedSpan(a: string, b: string) {
 export class DocCore {
   private source: SourceRec;
   private idSeed: string;
+  readonly #mode: Mode;
   private seq = 0;
   private known = new Set<string>();
   private base = 0;
@@ -119,21 +127,25 @@ export class DocCore {
   private history: Detail[] | null = null;
 
   /** @internal */
-  constructor(source: SourceRec, idSeed: string) {
+  constructor(source: SourceRec, idSeed: string, mode: Mode) {
+    this.#mode = mode;
     this.source = source;
     this.idSeed = idSeed;
   }
 
   // ---- construction -----------------------------------------------------------------------
   /** @internal */
-  static async create(ctxIn: unknown, idSeed: unknown, sourceIn: unknown): Promise<DocCore> {
+  static async create(ctxIn: unknown, idSeed: unknown, sourceIn: unknown, modeIn?: unknown, beforeModes = false): Promise<DocCore> {
     const ctx = checkCtx(ctxIn);
     if (typeof idSeed !== "string" || !/^[A-Za-z0-9_-]{1,64}$/.test(idSeed)) refuse("InvalidRequest", "idSeed must be 1–64 characters of A–Z a–z 0–9 _ -");
     const { rec, input } = DocCore.checkSource(sourceIn);
-    const core = new DocCore(rec, idSeed as string);
+    if (modeIn !== undefined && !isMode(modeIn)) refuse("InvalidRequest", "mode must be review or edit");
+    const mode: Mode = beforeModes ? "edit" : (modeIn as Mode | undefined) ?? (rec.kind === "docx" ? "review" : "edit");
+    if (!beforeModes && mode === "edit" && rec.kind === "docx" && ctx.actor.kind === "agent") reviewRequired("mode", "open", ctx.actor.kind);
+    const core = new DocCore(rec, idSeed as string, mode);
     const ids = core.idSource();
     let doc: Node;
-    let imported: { block: string; from: number; to: number; oldText: string; newText: string; author: string; date: string; revisions: string[] }[] = [];
+    let imported: ImportedProposal[] = [];
     if (rec.kind === "docx") {
       const pkg = await openPackage(rec.bytes!);
       const r = convertDocx(pkg, () => ids.alloc());
@@ -146,13 +158,13 @@ export class DocCore {
     const proposals: Proposal[] = imported.map((p) => ({
       id: ids.alloc("p"), status: "pending", stale: false, block: p.block, from: p.from, to: p.to, oldText: p.oldText, newText: p.newText,
       author: p.author, actor: null, authenticated: false, reason: null, createdTx: 0, createdAt: p.date, decidedTx: null, decidedBy: null,
-      source: IMPORTED, revisions: p.revisions,
+      source: IMPORTED, revisions: p.revisions, ...(p.clause ? { clause: p.clause } : {}),
     }));
     core.commitIds(ids);
     const d = digestsOf(doc, proposals);
     core.states.push({ doc, proposals, ...d });
     core.origin = core.states[0];
-    core.entries.push({ tx: 0, release: RELEASE, op: "open", ctx, input: { idSeed, source: input }, digest: d.digest, changes: null, local: [], inverse: [], transitions: [], edited: [], kind: "open" });
+    core.entries.push({ tx: 0, release: RELEASE, op: "open", ctx, input: { idSeed, source: input, ...(beforeModes ? {} : { mode }) }, digest: d.digest, changes: null, local: [], inverse: [], transitions: [], edited: [], kind: "open" });
     return core;
   }
 
@@ -231,6 +243,24 @@ export class DocCore {
     return v as number;
   }
 
+  /**
+   * @internal Why review mode refuses a write, or null (p3b §1). `unverified` holds an actor recorded as a
+   * person to the agent rules: the Worker's guests (p3b §2).
+   */
+  reviewRefusal(op: string, actor: Actor, tx?: unknown, unverified = false): "proposalOnly" | "humanDecision" | null {
+    if (this.#mode !== "review" || (actor.kind === "person" && !unverified) || op === "propose") return null;
+    if (op === "apply") return "proposalOnly";
+    if (op === "undo") {
+      const e = Number.isInteger(tx) && (tx as number) >= this.floor && (tx as number) <= this.headTx ? this.meta(tx as number) : undefined;
+      if (!e || (e.op === "propose" && e.ctx?.actor.id === actor.id && e.ctx.actor.kind === actor.kind)) return null;
+    }
+    return "humanDecision";
+  }
+  private guard(op: string, actor: Actor, tx?: unknown) {
+    const reason = this.reviewRefusal(op, actor, tx);
+    if (reason) reviewRequired(reason, op, actor.kind);
+  }
+
   // ---- reads ------------------------------------------------------------------------------
   head(): Outcome<{ tx: number; digest: string; contentDigest: string; reviewDigest: string; release: string }> {
     return outcome(() => {
@@ -274,7 +304,7 @@ export class DocCore {
       }
       for (const p of this.source.docx?.parts ?? []) regions.push({ ...p });
       const pending = s.proposals.filter((p) => p.status === "pending");
-      return describeValue({ tx, digest: s.digest, proposals: { pending: pending.length, stale: pending.filter((p) => p.stale).length }, blocks: o.blocks.length }, entries, regions, budget);
+      return describeValue({ tx, digest: s.digest, mode: this.#mode, proposals: { pending: pending.length, stale: pending.filter((p) => p.stale).length }, blocks: o.blocks.length }, entries, regions, budget);
     });
   }
 
@@ -315,7 +345,7 @@ export class DocCore {
       const regions = [...regs.values()].sort((x, y) => rank(x) - rank(y) || (x.kind < y.kind ? -1 : x.kind > y.kind ? 1 : 0));
       const pending = s.proposals.filter((p) => p.status === "pending");
       return {
-        tx, source: this.source.kind, blocks, regions,
+        tx, mode: this.#mode, source: this.source.kind, blocks, regions,
         revisions: { proposals: pending.length, revisionIds: pending.flatMap((p) => p.revisions), preserved: { ...(docx?.preserved ?? {}) } },
         notes: { ...(docx?.notes ?? { footnotes: 0, endnotes: 0 }) },
         comments: { ...(docx?.comments ?? { count: 0, anchors: 0 }) },
@@ -359,7 +389,7 @@ export class DocCore {
     });
   }
   private openOn(s: State, block: string) {
-    return s.proposals.filter((p) => p.status === "pending" && p.block === block).map((p) => p.id);
+    return s.proposals.filter((p) => p.status === "pending" && (p.clause?.op === "strike" ? p.clause.blocks.includes(block) : p.block === block)).map((p) => p.id);
   }
 
   proposals(a?: unknown) {
@@ -454,6 +484,10 @@ export class DocCore {
       const t = table(s.doc);
       for (const p of s.proposals) {
         if (p.status !== "pending") continue;
+        if (p.clause) {
+          if (!p.stale && !placeOf(s.doc, p)) flags.push({ kind: "anchor", proposal: p.id, block: p.block, detail: "the clause has no place in the document" });
+          continue;
+        }
         const b = t.info.get(p.block);
         if (!b || !b.node.isTextblock) { if (!p.stale) flags.push({ kind: "anchor", proposal: p.id, detail: "block " + p.block + " is missing" }); continue; }
         const text = blockText(b.node);
@@ -468,7 +502,7 @@ export class DocCore {
   snapshot(a?: unknown) {
     return outcome(() => {
       const { tx, s } = this.stateAt(this.args(a).at);
-      return { format: SNAPSHOT_FORMAT, tx, release: RELEASE, idSeed: this.idSeed, seq: this.seq, known: [...this.known].sort(), source: { kind: this.source.kind, sha256: this.source.sha256 }, doc: s.doc.toJSON(), proposals: clone(s.proposals) };
+      return { format: SNAPSHOT_FORMAT, tx, release: RELEASE, mode: this.#mode, idSeed: this.idSeed, seq: this.seq, known: [...this.known].sort(), source: { kind: this.source.kind, sha256: this.source.sha256 }, doc: s.doc.toJSON(), proposals: clone(s.proposals) };
     });
   }
 
@@ -609,9 +643,13 @@ export class DocCore {
   }
 
   // ---- writes -------------------------------------------------------------------------------
-  private draft() {
+  private draft(deciding?: Proposal) {
     const ids = this.idSource();
     const marks = new Set(this.source.docx?.trackedMarks ?? []);
+    for (const c of this.source.docx?.clauses ?? []) {
+      const p = this.cur.proposals.find((x) => x.clause && x.revisions[0] === c.revisions[0]);
+      if (p && p.status === "pending" && p !== deciding) c.marks.forEach((k) => marks.add(k));
+    }
     return { d: new Draft(this.cur.doc, ids, marks.size ? (n) => n.attrs.src !== null && n.attrs.src !== undefined && marks.has(n.attrs.src) : undefined), ids };
   }
 
@@ -661,6 +699,7 @@ export class DocCore {
     const t = table(doc);
     return list.map((p) => {
       if (p.status === "accepted") return p;
+      if (p.clause) return mapClause(p, this.cur.doc, doc, local);
       const r = { block: p.block, from: p.from, to: p.to };
       const m = mapList(r, local, "proposal");
       let next: Proposal = p;
@@ -750,6 +789,7 @@ export class DocCore {
     return this.write(() => {
       const args = this.args(a);
       const ctx = checkCtx(args.ctx);
+      this.guard("apply", ctx.actor);
       const edits = this.validateEdits(args.edits);
       const diffLimit = this.diffLimit(args.diffLimit);
       const resolved = edits.map((e) => (e.op === "replace" || e.op === "format" ? this.resolve(e.at) : null));
@@ -768,10 +808,10 @@ export class DocCore {
       const args = this.args(a);
       const ctx = checkCtx(args.ctx);
       const diffLimit = this.diffLimit(args.diffLimit);
+      if (args.insert !== undefined || args.strike !== undefined) return this.proposeClause(args, ctx, diffLimit);
       if (typeof args.text !== "string") refuse("InvalidRequest", "text must be a string");
       if (args.text.length > LIMITS.maxTextChars) refuse("TextTooLong", "text longer than maxTextChars", { limit: "maxTextChars", max: LIMITS.maxTextChars });
-      if (args.reason !== undefined && (typeof args.reason !== "string" || args.reason.length > LIMITS.maxReasonChars)) refuse("InvalidRequest", "reason must be a string of at most " + LIMITS.maxReasonChars + " characters");
-      const reason: string | null = args.reason ?? null;
+      const reason = checkReason(args.reason);
       const r = this.resolve(args.at);
       const doc = this.cur.doc;
       const b = table(doc).info.get(r.block)!;
@@ -784,9 +824,9 @@ export class DocCore {
       const oldText = text.slice(r.from, r.to);
       if (oldText === args.text) refuse("InvalidEdit", "the proposal changes nothing", { reason: "noop", block: r.block });
       const open = this.cur.proposals.filter((p) => p.status === "pending");
-      const dup = open.find((p) => !p.stale && p.actor?.id === ctx.actor.id && p.block === r.block && p.from === r.from && p.to === r.to && p.oldText === oldText && p.newText === args.text && p.reason === reason);
+      const dup = open.find((p) => !p.stale && !p.clause && p.actor?.id === ctx.actor.id && p.block === r.block && p.from === r.from && p.to === r.to && p.oldText === oldText && p.newText === args.text && p.reason === reason);
       if (dup) return { tx: this.headTx, digest: this.cur.digest, changes: null, proposal: dup.id, duplicate: true as const };
-      const hits = open.filter((p) => p.block === r.block && overlaps(p, r));
+      const hits = open.filter((p) => (p.clause ? p.clause.op === "strike" && p.clause.blocks.includes(r.block) : p.block === r.block && overlaps(p, r)));
       if (hits.length) refuse("ProposalOverlap", "an open proposal already covers this range", { proposals: hits.map((p) => p.id), block: r.block });
       this.checkBase(args.baseTx, [r.block]);
       const { d, ids } = this.draft();
@@ -802,23 +842,130 @@ export class DocCore {
     });
   }
 
+  /** Propose whole paragraphs, inserted or struck (p3b §3). */
+  private proposeClause(args: Record<string, any>, ctx: Ctx, diffLimit: number) {
+    if (args.at !== undefined || args.text !== undefined || (args.insert !== undefined && args.strike !== undefined)) refuse("InvalidRequest", "propose takes exactly one of { at, text }, { insert } or { strike }");
+    const reason = checkReason(args.reason);
+    const doc = this.cur.doc;
+    const t = table(doc);
+    const docx = this.source.docx;
+    const unsupported = (block: string, why: string | undefined, message: string): never => refuse("UnsupportedRange", message, why ? { block, reason: why } : { block });
+    const { d, ids } = this.draft();
+    let block: string, clause: Clause;
+    if (args.insert !== undefined) {
+      const spec = checkInsert(args.insert);
+      const side = spec.after !== undefined ? "after" : "before";
+      const anchor = blockInfo(doc, spec[side]);
+      if (!isParagraph(anchor.node)) unsupported(anchor.id, "notParagraph", "clauses go before or after a paragraph or heading");
+      const likes = spec.blocks.map((b) => {
+        const n = blockInfo(doc, b.like ?? anchor.id).node;
+        const id = n.attrs.id as string;
+        if (!isParagraph(n) || (n.attrs.locked && b.like !== undefined)) unsupported(id, "notParagraph", "like must be an editable paragraph or heading");
+        if (n.attrs.locked) unsupported(id, n.attrs.locked, "block " + id + " is preserved and its formatting cannot be copied; name another paragraph with like");
+        const src = n.attrs.src ?? n.attrs.like;
+        const f = docx && n.attrs.src !== null ? docx.facts[n.attrs.src] : null;
+        if (docx && (src === null || (f && (f.type !== n.type.name || f.level !== (n.attrs.level ?? null))))) unsupported(id, "template", "block " + id + " has no source formatting to copy; name another paragraph with like");
+        return n;
+      });
+      block = anchor.id;
+      clause = { op: "insert", side, blocks: spec.blocks.map((b, i) => clauseBlock(likes[i], b.text, ids.alloc())) };
+      const parent = anchor.parent === null ? doc : t.info.get(anchor.parent)!.node;
+      const index = anchor.index + (side === "after" ? 1 : 0);
+      if (!parent.canReplace(index, index, Fragment.fromArray(clause.blocks.map((b) => schema.nodes[b.type].create())))) refuse("InvalidEdit", "a " + clause.blocks[0].type + " is not allowed there", { reason: "schema", block });
+    } else {
+      const list = checkStrike(args.strike);
+      const infos = list.map((id) => blockInfo(doc, id));
+      for (const b of infos) {
+        if (!isParagraph(b.node)) unsupported(b.id, "notParagraph", "only paragraphs and headings can be struck");
+        if (b.node.attrs.locked) unsupported(b.id, b.node.attrs.locked, "block " + b.id + " is preserved");
+        if (hasLeaf(b.node, 0, b.node.content.size)) unsupported(b.id, undefined, "block " + b.id + " holds an image or preserved content");
+      }
+      block = list[0];
+      clause = { op: "strike", blocks: list };
+      if (!placeOf(doc, { block, clause })) refuse("InvalidEdit", "struck paragraphs must be consecutive and in document order", { reason: "notContiguous", block });
+      const parent = infos[0].parent === null ? doc : t.info.get(infos[0].parent)!.node;
+      if (!parent.canReplace(infos[0].index, infos[0].index + list.length, Fragment.empty)) refuse("InvalidEdit", "their container needs one of these paragraphs", { reason: "lastChild", block });
+      if (docx) {
+        const facts = infos.map((b) => factsOf(docx, b.node.attrs));
+        const bad = (test: (f: (typeof facts)[number]) => boolean) => infos[facts.findIndex(test)]?.id;
+        const noted = bad((f) => f.comment), section = bad((f) => f.sect);
+        if (noted) unsupported(noted, "annotation", "block " + noted + " holds a comment anchor");
+        if (section) unsupported(section, "sectionBreak", "block " + section + " ends a section");
+        const opens = facts.flatMap((f) => f.opens), closes = facts.flatMap((f) => f.closes);
+        const half = bad((f) => f.opens.some((x) => !closes.includes(x)) || f.closes.some((x) => !opens.includes(x)));
+        if (half) unsupported(half, "bookmark", "a bookmark starts or ends in block " + half + " and not in the other struck paragraphs");
+      }
+    }
+    const open = this.cur.proposals.filter((p) => p.status === "pending");
+    const at = placeOf(doc, { block, clause })!;
+    const target = (c: Clause) => canonical(c.op === "strike" ? c.blocks : c.blocks.map((b) => [b.type, b.attrs, b.content]));
+    const samePlace = (p: Proposal) => { const x = p.clause && placeOf(doc, p); return !!x && x.parent === at.parent && x.index === at.index && x.count === at.count; };
+    const dup = open.find((p) => !p.stale && p.clause?.op === clause.op && p.actor?.id === ctx.actor.id && p.reason === reason && samePlace(p) && target(p.clause) === target(clause));
+    if (dup) return { tx: this.headTx, digest: this.cur.digest, changes: null, proposal: dup.id, duplicate: true as const };
+    const within = (gap: { parent: string | null; index: number }, r: { parent: string | null; index: number; count: number }) => gap.parent === r.parent && gap.index > r.index && gap.index < r.index + r.count;
+    const hits = open.filter((p) => {
+      if (!p.clause) return clause.op === "strike" && clause.blocks.includes(p.block);
+      if (p.clause.op === "strike" && clause.op === "strike") return p.clause.blocks.some((id) => clause.blocks.includes(id));
+      const x = placeOf(doc, p);
+      if (!x) return false;
+      if (p.clause.op === "insert" && clause.op === "insert") return samePlace(p);
+      return clause.op === "insert" ? within(at, x) : within(x, at);
+    });
+    if (hits.length) refuse("ProposalOverlap", "an open proposal is already there", { proposals: hits.map((p) => p.id), block });
+    this.checkBase(args.baseTx, clause.op === "strike" ? clause.blocks : [block]);
+    const oldText = clause.op === "strike" ? clause.blocks.map((id) => blockText(t.info.get(id)!.node)).join("\n") : "";
+    const newText = clause.op === "insert" ? args.insert.blocks.map((b: { text: string }) => b.text).join("\n") : "";
+    const p: Proposal = {
+      id: ids.alloc("p"), status: "pending", stale: false, block, from: 0, to: 0, oldText, newText,
+      author: ctx.actor.name ?? ctx.actor.id, actor: ctx.actor, authenticated: true, reason, createdTx: this.headTx + 1, createdAt: ctx.time,
+      decidedTx: null, decidedBy: null, source: "core", revisions: [], clause,
+    };
+    if (docx) {
+      const x = planClauses(doc, docx, [...open.filter((q) => q.clause && !q.stale), p]).blocked.get(p.id);
+      if (x) unsupported(x.block, x.reason, x.reason === "clauseBoundary" ? "Word needs a paragraph after this clause, or a matching one before it whose mark is free, to track it"
+        : x.reason === "sectionBreak" ? "block " + x.block + " ends a section" : "the mark of block " + x.block + " already carries a tracked change");
+    }
+    const input = clone({ insert: args.insert, strike: args.strike, reason: args.reason, baseTx: args.baseTx, diffLimit: args.diffLimit });
+    const v = this.commit("propose", "propose", ctx, input, d, ids, [...this.cur.proposals, p], diffLimit);
+    return { ...v, proposal: p.id };
+  }
+
+  /** Put an undone clause decision back in its place: the paragraphs around it in `before`, the state being undone. */
+  private reopenClause(p: Proposal, before: Node, after: Node): Proposal {
+    const c = p.clause!;
+    if (c.op === "strike") return placeOf(after, p) ? { ...p, stale: false } : { ...p, stale: true };
+    const t = table(before);
+    const first = t.info.get(c.blocks[0].id), last = t.info.get(c.blocks[c.blocks.length - 1].id);
+    if (!first || !last) return { ...p, stale: true };
+    const sibs = t.children.get(first.parent)!;
+    const left = sibs[first.index - 1], right = sibs[last.index + 1];
+    if (p.block === (c.side === "after" ? left : right)) return { ...p, stale: false };
+    if (!left && !right) return { ...p, stale: true };
+    return { ...p, stale: false, block: left ?? right, clause: { ...c, side: left ? "after" : "before" } };
+  }
+
   private decide(a: unknown, decision: "accept" | "reject") {
     return this.write(() => {
       const args = this.args(a);
       const ctx = checkCtx(args.ctx);
+      this.guard(decision, ctx.actor);
       const diffLimit = this.diffLimit(args.diffLimit);
       if (decision === "reject" && args.reason !== undefined && (typeof args.reason !== "string" || args.reason.length > LIMITS.maxReasonChars)) refuse("InvalidRequest", "reason too long");
       const p = this.cur.proposals.find((x) => x.id === args.proposal);
       if (!p) return refuse("ProposalNotFound", "no proposal " + JSON.stringify(args.proposal), { proposal: args.proposal });
       if (p.status !== "pending") refuse("ProposalClosed", "proposal " + p.id + " is " + p.status, { proposal: p.id, status: p.status });
-      const { d, ids } = this.draft();
+      const { d, ids } = this.draft(p);
       const tx = this.headTx + 1;
       let proposals = this.cur.proposals;
       if (decision === "accept") {
         if (p.stale) refuse("ProposalStale", "the target changed after this proposal; propose again", { proposal: p.id });
-        d.replace({ block: p.block, from: p.from, to: p.to }, p.newText);
+        if (p.clause?.op === "strike") for (const id of p.clause.blocks) d.removeBlock(id);
+        else if (p.clause) {
+          let where: Edit = { [p.clause.side]: p.block };
+          for (const b of p.clause.blocks) { d.insertBlock({ ...where, block: b }); where = { after: b.id }; }
+        } else d.replace({ block: p.block, from: p.from, to: p.to }, p.newText);
         proposals = this.mapProposals(proposals.filter((x) => x.id !== p.id), d.local, d.doc);
-        const done: Proposal = { ...p, status: "accepted", decidedTx: tx, decidedBy: ctx.actor, to: p.from + d.results[0].to - d.results[0].from };
+        const done: Proposal = { ...p, status: "accepted", decidedTx: tx, decidedBy: ctx.actor, to: p.clause ? 0 : p.from + d.results[0].to - d.results[0].from };
         proposals = this.cur.proposals.map((x) => (x.id === p.id ? done : proposals.find((y) => y.id === x.id)!));
       } else {
         proposals = proposals.map((x) => (x.id === p.id ? { ...p, status: "rejected" as Status, decidedTx: tx, decidedBy: ctx.actor } : x));
@@ -834,6 +981,7 @@ export class DocCore {
     return this.write(() => {
       const args = this.args(a);
       const ctx = checkCtx(args.ctx);
+      this.guard("undo", ctx.actor, args.tx);
       const diffLimit = this.diffLimit(args.diffLimit);
       if (args.tx === 0 && this.base === 0) refuse("InvalidRequest", "the import cannot be undone; use revertTo");
       const T = this.checkTx(args.tx, "tx");
@@ -879,7 +1027,8 @@ export class DocCore {
           if (tr.before.status === tr.after.status && tr.before.stale === tr.after.stale) continue;
           const cur = proposals.find((p) => p.id === tr.id)!;
           let next: Proposal = { ...cur, status: tr.before.status, decidedTx: tr.before.decidedTx, decidedBy: tr.before.decidedBy };
-          if ((tr.before.status === "accepted") !== (tr.after.status === "accepted") && content) next = { ...next, block: content.block, from: content.from, to: content.to, stale: false };
+          if (next.clause && tr.before.status === "pending" && tr.after.status === "accepted") next = this.reopenClause(next, this.cur.doc, d.doc);
+          else if ((tr.before.status === "accepted") !== (tr.after.status === "accepted") && content) next = { ...next, block: content.block, from: content.from, to: content.to, stale: false };
           else if (tr.before.status === "pending") next = { ...next, stale: tr.before.stale || cur.stale };
           changed.set(tr.id, next);
         }
@@ -895,6 +1044,7 @@ export class DocCore {
     return this.write(() => {
       const args = this.args(a);
       const ctx = checkCtx(args.ctx);
+      this.guard("revertTo", ctx.actor);
       const diffLimit = this.diffLimit(args.diffLimit);
       const held = args.state !== undefined && Number.isInteger(args.tx) && args.tx >= 0 && args.tx < this.base;
       const T = held ? (args.tx as number) : this.checkTx(args.tx, "tx");
@@ -957,11 +1107,13 @@ export class DocCore {
   /** @internal */
   static async fromSnapshot(sourceIn: unknown, snap: any): Promise<DocCore> {
     if (!snap || snap.format !== SNAPSHOT_FORMAT) refuse("InvalidRequest", "not a " + SNAPSHOT_FORMAT + " snapshot");
+    const beforeModes = snap.release === RELEASE_BEFORE_MODES;
+    if (beforeModes ? snap.mode !== undefined : !isMode(snap.mode)) refuse("InvalidRequest", "the snapshot does not record a valid mode");
     const { rec } = DocCore.checkSource(sourceIn);
     if (snap.source?.sha256 !== rec.sha256) refuse("InvalidRequest", "snapshot belongs to another source");
     // Re-import with the snapshot's ID seed: the import's block IDs and parts, and the export base (H2).
     const imported = await DocCore.create({ actor: { id: "restore", kind: "system" }, time: "1970-01-01T00:00:00Z" }, snap.idSeed, sourceIn);
-    const core = new DocCore(imported.source, snap.idSeed);
+    const core = new DocCore(imported.source, snap.idSeed, beforeModes ? "edit" : snap.mode);
     core.origin = imported.states[0];
     let doc: Node;
     try { doc = schema.nodeFromJSON(snap.doc); } catch (e) { return refuse("ImportFailed", "snapshot document unreadable: " + (e instanceof Error ? e.message : String(e))); }
@@ -976,6 +1128,63 @@ export class DocCore {
   }
 }
 
+export const REVIEW_MESSAGES = {
+  mode: "only a person or the host can open a Word document for direct editing; open it in review",
+  proposalOnly: "this document is in review: propose the change instead",
+  humanDecision: "this document is in review: a person decides",
+} as const;
+const reviewRequired = (reason: keyof typeof REVIEW_MESSAGES, op: string, actor: string): never => refuse("ReviewRequired", REVIEW_MESSAGES[reason], { mode: "review", reason, op, actor });
+
+function checkReason(reason: unknown): string | null {
+  if (reason !== undefined && (typeof reason !== "string" || reason.length > LIMITS.maxReasonChars)) refuse("InvalidRequest", "reason must be a string of at most " + LIMITS.maxReasonChars + " characters");
+  return (reason as string | undefined) ?? null;
+}
+const clauseCount = (list: unknown, what: string): any[] => {
+  if (!Array.isArray(list) || !list.length) return refuse("InvalidRequest", what + " must be a non-empty array");
+  if (list.length > LIMITS.maxClauseBlocks) refuse("BatchLimitExceeded", "more than " + LIMITS.maxClauseBlocks + " paragraphs", { limit: "maxClauseBlocks", max: LIMITS.maxClauseBlocks });
+  return list;
+};
+const closed = (v: unknown, keys: string[], what: string): Record<string, any> => {
+  if (!v || typeof v !== "object" || Array.isArray(v)) return refuse("InvalidRequest", what + " must be an object");
+  const extra = Object.keys(v).find((k) => !keys.includes(k) && (v as any)[k] !== undefined);
+  if (extra) refuse("InvalidRequest", what + " has no field " + JSON.stringify(extra));
+  return v as Record<string, any>;
+};
+function checkInsert(v: unknown): { after?: string; before?: string; blocks: { text: string; like?: string }[] } {
+  const spec = closed(v, ["after", "before", "blocks"], "insert");
+  if ((spec.after === undefined) === (spec.before === undefined)) refuse("InvalidRequest", "insert needs exactly one of after or before");
+  let chars = 0;
+  for (const b of clauseCount(spec.blocks, "insert.blocks")) {
+    const { text, like } = closed(b, ["text", "like"], "an inserted paragraph");
+    if (typeof text !== "string") refuse("InvalidRequest", "every inserted paragraph needs text");
+    if (like !== undefined && typeof like !== "string") refuse("InvalidRequest", "like must be a block ID");
+    if ((chars += text.length) > LIMITS.maxTextChars) refuse("TextTooLong", "text longer than maxTextChars", { limit: "maxTextChars", max: LIMITS.maxTextChars });
+    if (/[\n\r\u2028\u2029]/.test(text)) refuse("InvalidEdit", "a line break in one paragraph; give each paragraph its own entry", { reason: "newline" });
+    if (text.includes(OBJECT) || /[\u0000-\u0008\u000b-\u001f\uFFFE\uFFFF]/.test(text)) refuse("InvalidEdit", "the text holds characters Word cannot", { reason: "schema" });
+    if (!text.trim()) refuse("InvalidEdit", "an inserted paragraph cannot be blank", { reason: "blank" });
+  }
+  return spec as any;
+}
+function checkStrike(v: unknown): string[] {
+  const list = clauseCount(closed(v, ["blocks"], "strike").blocks, "strike.blocks");
+  if (list.some((id) => typeof id !== "string")) refuse("InvalidRequest", "strike.blocks must hold block IDs");
+  return [...list];
+}
+const FORMATS = ["strong", "em", "underline", "strike"];
+/** A new paragraph formatted like `n` (p3b §3). */
+function clauseBlock(n: Node, text: string, id: string): ClauseBlock {
+  const runs: Node[] = [];
+  n.forEach((c) => { if (c.isText && c.text!.trim()) runs.push(c); });
+  const formats = runs.length ? FORMATS.filter((m) => runs.every((r) => r.marks.some((x) => x.type.name === m))) : [];
+  const list = n.attrs.list ? { level: n.attrs.list.level as number, label: null } : null;
+  const attrs: Record<string, unknown> = { src: null, like: n.attrs.src ?? n.attrs.like, style: n.attrs.style, list, locked: null };
+  let type = "paragraph";
+  if (n.type.name === "heading" && !n.attrs.inferred) { type = "heading"; attrs.level = n.attrs.level; attrs.inferred = false; }
+  else if (list && formats.includes("strong") && isClauseTitle(text)) { type = "heading"; attrs.level = Math.min(list.level + 1, 6); attrs.inferred = true; }
+  const content = inlineJSON(schema.nodes.paragraph.create(null, schema.text(text, marksFrom(formats.map((m) => ({ type: m })), "clause"))));
+  return { type, id, attrs, content };
+}
+
 function overlaps(p: { from: number; to: number }, r: { from: number; to: number }) {
   if (p.from < p.to && r.from < r.to) return p.from < r.to && r.from < p.to;
   if (p.from === p.to && r.from === r.to) return p.from === r.from;
@@ -986,7 +1195,7 @@ function overlaps(p: { from: number; to: number }, r: { from: number; to: number
 export async function openDoc(a: unknown): Promise<Outcome<DocCore>> {
   return outcomeAsync(async () => {
     const args = (a ?? {}) as Record<string, unknown>;
-    return DocCore.create(args.ctx, args.idSeed, args.source);
+    return DocCore.create(args.ctx, args.idSeed, args.source, args.mode);
   });
 }
 
@@ -997,9 +1206,11 @@ export async function replayDoc(a: unknown): Promise<Outcome<DocCore>> {
     if (!Array.isArray(log) || !log.length || log[0]?.op !== "open") refuse("InvalidRequest", "log must start with the open entry");
     const mismatch = (tx: number, why: string): never => refuse("ReplayMismatch", "replay differs at tx " + tx + ": " + why, { tx });
     const e0 = log[0];
+    const beforeModes = e0.release === RELEASE_BEFORE_MODES;
+    if (beforeModes ? e0.input?.mode !== undefined : !isMode(e0.input?.mode)) mismatch(0, "the log does not record a valid mode");
     let core: DocCore;
     try {
-      core = await DocCore.create(e0.ctx, e0.input?.idSeed, args.source);
+      core = await DocCore.create(e0.ctx, e0.input?.idSeed, args.source, e0.input?.mode, beforeModes);
     } catch (e) {
       if (e instanceof Refusal && e.code === "InvalidRequest" && !args.source) throw e;
       return mismatch(0, e instanceof Error ? e.message : String(e));

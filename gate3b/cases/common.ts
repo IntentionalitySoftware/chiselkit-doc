@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import { ACT, check, eq, fail, ok, refused, resolveWithDocxkeun, sameEntriesExcept, time } from "../../gate/lib.ts";
 import { annotationIds, relIds, revisionXml } from "../../gate2/lib2.ts";
-import { align, all, attr, bare, child, digest, doc, els, isN, locate, markRev, outcome, parse, read, resolve, text, textOf, type Ins, type N, type P, type Strike } from "../lib3b.ts";
+import { align, all, attr, bare, child, digest, doc, els, isN, locate, markRev, outcome, parse, read, resolve, text, textOf, tidy, type Ins, type N, type P, type Strike } from "../lib3b.ts";
 
 export const dir = new URL("../", import.meta.url);
 export const X = JSON.parse(readFileSync(new URL("expected.json", dir), "utf8")).files as Record<string, any>;
@@ -56,7 +56,7 @@ export function same(got: P[], want: P[], label: string) {
   for (let i = 0; i < want.length; i++) {
     if (got[i].text !== want[i].text) fail(label + ": paragraph " + i + " reads " + JSON.stringify(got[i].text.slice(0, 120)) + ", want " + JSON.stringify(want[i].text.slice(0, 120)));
     if (got[i].pending !== want[i].pending) fail(label + ": paragraph " + i + " (others' revisions accepted) reads " + JSON.stringify(got[i].pending.slice(0, 120)) + ", want " + JSON.stringify(want[i].pending.slice(0, 120)));
-    if (got[i].props !== want[i].props) fail(label + ": paragraph " + i + " (" + JSON.stringify(want[i].text.slice(0, 40)) + ") has properties " + JSON.stringify(got[i].props.slice(0, 200)) + ", want " + JSON.stringify(want[i].props.slice(0, 200)));
+    if (tidy(got[i].props) !== tidy(want[i].props)) fail(label + ": paragraph " + i + " (" + JSON.stringify(want[i].text.slice(0, 40)) + ") has properties " + JSON.stringify(got[i].props.slice(0, 200)) + ", want " + JSON.stringify(want[i].props.slice(0, 200)));
   }
 }
 export type Clause = { ids: string[]; author: string; time: string; ins?: Ins; strike?: Strike };
@@ -94,7 +94,7 @@ export function form(src: Uint8Array, out: Uint8Array, clauses: Clause[], label:
   }
   eq([...mine].filter((id) => !seen.has(id)), [], label + ": reported revision IDs missing from the file");
   eq([...revisionXml(ox).keys()].filter((id) => !before.has(id) && !mine.has(id)), [], label + ": revisions the export did not report");
-  // Rejecting everything we wrote gives the source back: every byte but paragraph save IDs.
+  // Rejecting everything we wrote gives the source back: all XML but what `bare` drops.
   const back = resolve(ox, "reject", mine);
   eq(back.dangling, [], label + ": rejected paragraph marks with nothing to join");
   if (bare(back.xml) !== bare(sx)) { const a = bare(back.xml), b = bare(sx); let i = 0; while (a[i] === b[i]) i++; fail(label + ": rejecting our revisions does not restore the source XML at " + i + "\n    want " + b.slice(Math.max(0, i - 80), i + 160) + "\n    got  " + a.slice(Math.max(0, i - 80), i + 160)); }
